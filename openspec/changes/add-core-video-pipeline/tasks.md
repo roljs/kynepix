@@ -88,7 +88,7 @@
 ## 13. Integration checks
 
 - [ ] 13.1 Run a 100-photo, 4K60, 3-minute export on Windows and record time and peak GPU memory in the verification notes; verify it completes without errors
-- [ ] 13.2 Run `openspec validate add-core-video-pipeline --strict` and the full test suite; verify both pass
+- [x] 13.2 Run `openspec validate add-core-video-pipeline --strict` and the full test suite; verify both pass
 
 ## Workflow follow-up
 
