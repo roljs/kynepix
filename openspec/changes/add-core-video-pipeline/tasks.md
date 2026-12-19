@@ -5,7 +5,7 @@
 - [x] 1.1 Create the pnpm workspace with `packages/core`, `packages/renderer-three`, `packages/templates` and `apps/desktop`, TypeScript strict mode and shared configs; verify `pnpm install` and `pnpm -r build` succeed
 - [x] 1.2 Add lint rules forbidding `core` from importing the DOM, Three.js, other packages or `Math.random`; verify a deliberate violating import fails `pnpm lint`
 - [x] 1.3 Set up Vitest (core) and Playwright (renderer, desktop); verify one placeholder test in each runs with `pnpm test`
-- [ ] 1.4 Add GitHub Actions CI running lint, build and tests on `windows-latest` and `ubuntu-latest`; verify a green run on `main`
+- [x] 1.4 Add GitHub Actions CI running lint, build and tests on `windows-latest` and `ubuntu-latest`; verify a green run on `main`
 
 ## 2. Export spike (de-risk before building on it)
 
@@ -21,13 +21,13 @@
 
 ## 4. Seeded planning foundation
 
-- [ ] 4.1 Implement PCG32 and labelled sub-stream derivation; verify tests that the same seed and label give the same sequence and different labels give independent ones
-- [ ] 4.2 Implement range/choice parameter resolution from sub-streams; verify the *Ranged parameter varies by seed* scenario
-- [ ] 4.3 Define the scene plan data model and JSON serialization; verify *Plan generated without graphics* runs in Node
-- [ ] 4.4 Implement duration rules, the minimum-hold check and its warning result; verify *Duration follows the song*, *Duration set by the user* and *Song too short for the photos*
-- [ ] 4.5 Implement visit ordering with full-pass-before-revisit and pinned first/last photos; verify *Single pass*, *Revisits after a full pass* and *Pinned opening photo*
-- [ ] 4.6 Implement whole-video re-roll with undo and single-move re-roll overrides; verify *Re-roll and undo* and *One move changes*
-- [ ] 4.7 Add golden-plan tests (fixed inputs and committed expected plans); verify *Same inputs, same plan*
+- [x] 4.1 Implement PCG32 and labelled sub-stream derivation; verify tests that the same seed and label give the same sequence and different labels give independent ones
+- [x] 4.2 Implement range/choice parameter resolution from sub-streams; verify the *Ranged parameter varies by seed* scenario
+- [x] 4.3 Define the scene plan data model and JSON serialization; verify *Plan generated without graphics* runs in Node
+- [x] 4.4 Implement duration rules, the minimum-hold check and its warning result; verify *Duration follows the song*, *Duration set by the user* and *Song too short for the photos*
+- [x] 4.5 Implement visit ordering with full-pass-before-revisit and pinned first/last photos; verify *Single pass*, *Revisits after a full pass* and *Pinned opening photo*
+- [x] 4.6 Implement whole-video re-roll with undo and single-move re-roll overrides; verify *Re-roll and undo* and *One move changes*
+- [x] 4.7 Add golden-plan tests (fixed inputs and committed expected plans); verify *Same inputs, same plan*
 
 ## 5. Deterministic simulation
 
@@ -37,10 +37,10 @@
 
 ## 6. Collage Plane template
 
-- [ ] 6.1 Implement the justified-rows `packed-plane` layout kind with the 25 percent crop bound and aspect-ratio targeting; verify *Packing 37 photos*, *Portrait photo stays portrait*, *Two seeds, two collages* and *Smallest collage*
-- [ ] 6.2 Implement the shuffled visit order with the adjacency limit and the pull-back flight choreography kind; verify *Flights cross the collage* and *Camera pulls back during a move*
-- [ ] 6.3 Write `packages/templates/collage-plane.json` with motion ranges for tilt, bend, ripple and warp; verify it passes validation and planning for 5, 37 and 100 photos
-- [ ] 6.4 Verify the hold framing rule with a planner test: the featured photo is fully in frame and covers at least 70 percent of width or height (*Featured photo readable*)
+- [x] 6.1 Implement the justified-rows `packed-plane` layout kind with the 25 percent crop bound and aspect-ratio targeting; verify *Packing 37 photos*, *Portrait photo stays portrait*, *Two seeds, two collages* and *Smallest collage*
+- [x] 6.2 Implement the shuffled visit order with the adjacency limit and the pull-back flight choreography kind; verify *Flights cross the collage* and *Camera pulls back during a move*
+- [x] 6.3 Write `packages/templates/collage-plane.json` with motion ranges for tilt, bend, ripple and warp; verify it passes validation and planning for 5, 37 and 100 photos
+- [x] 6.4 Verify the hold framing rule with a planner test: the featured photo is fully in frame and covers at least 70 percent of width or height (*Featured photo readable*)
 
 ## 7. Music analysis
 
