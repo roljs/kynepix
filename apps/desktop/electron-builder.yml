@@ -1,0 +1,31 @@
+# Packaging (task 12.3). The main, preload and UI code are bundled into dist/,
+# so the app needs no node_modules at run time.
+appId: app.kynepix.desktop
+productName: Kynepix
+executableName: Kynepix
+publish: null
+copyright: Copyright © Kynepix
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - '!dist/**/*.map'
+  - package.json
+npmRebuild: false
+nodeGypRebuild: false
+asar: true
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Kynepix-Setup-${version}.${ext}
+mac:
+  target: dmg
+  category: public.app-category.photography
+linux:
+  target: AppImage
+  executableName: kynepix

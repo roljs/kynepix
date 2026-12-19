@@ -34,3 +34,34 @@ jobs:
       - name: End-to-end tests (Windows)
         if: runner.os == 'Windows'
         run: pnpm test:e2e
+
+  windows-installer:
+    # Task 12.3: build the installer, install it silently and launch the installed app.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the installer
+        run: pnpm --filter @kynepix/desktop dist
+      - name: Install silently
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem apps/desktop/release/Kynepix-Setup-*.exe | Select-Object -First 1
+          Write-Host "Installing $($setup.Name) ($([math]::Round($setup.Length / 1MB)) MB)"
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Kynepix\Kynepix.exe'
+          if (!(Test-Path $exe)) { Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Recurse -Depth 1; throw "Kynepix.exe not found at $exe" }
+          "KYNEPIX_APP_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Launch the installed app
+        run: pnpm exec playwright test --trace off --project=desktop installed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kynepix-windows-installer
+          path: apps/desktop/release/Kynepix-Setup-*.exe
+          if-no-files-found: error

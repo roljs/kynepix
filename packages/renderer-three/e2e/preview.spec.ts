@@ -14,12 +14,18 @@ test('seeks to a time, shows that frame, and plays on from there in sync with th
   let s = await page.evaluate(() => window.harness.preview.status());
   expect(s.lastFrame).toBe(65);
   expect(s.audioTime).toBeCloseTo(65, 1);
-  await page.evaluate(() => window.harness.preview.play());
-  await page.waitForTimeout(1200);
-  s = await page.evaluate(() => window.harness.preview.status());
+  // Play for about 1.2 s, timed inside the page so slow test machines do not skew it.
+  const run = await page.evaluate(async () => {
+    const t0 = performance.now();
+    await window.harness.preview.play();
+    await new Promise((r) => setTimeout(r, 1200));
+    return { status: window.harness.preview.status(), elapsed: (performance.now() - t0) / 1000 };
+  });
+  s = run.status;
   expect(s.playing).toBe(true);
+  // Playback went on from 65 s at real speed.
   expect(s.time).toBeGreaterThan(65.5);
-  expect(s.time).toBeLessThan(67.5);
+  expect(s.time - 65).toBeLessThan(run.elapsed + 0.3);
   // The picture follows the music: the last frame drawn is within a few frames of the audio position.
   expect(Math.abs(s.lastFrame! - s.audioTime!)).toBeLessThan(0.25);
   await page.evaluate(() => window.harness.preview.pause());
