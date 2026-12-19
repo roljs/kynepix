@@ -11,7 +11,8 @@ fs.mkdirSync(outDir, { recursive: true });
 
 // Machines without a usable GPU (CI runners, this container) need Chromium's
 // software rasteriser for WebGL. Real users never pass this.
-if (process.argv.includes('--software-gl')) {
+// macOS runners cannot start SwiftShader (no Vulkan); they use the runner's own Metal device instead.
+if (process.argv.includes('--software-gl') && process.platform !== 'darwin') {
   app.commandLine.appendSwitch('use-angle', 'swiftshader');
   app.commandLine.appendSwitch('enable-unsafe-swiftshader');
   app.commandLine.appendSwitch('ignore-gpu-blocklist');

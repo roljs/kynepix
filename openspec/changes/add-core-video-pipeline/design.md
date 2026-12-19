@@ -70,8 +70,10 @@ One project seed feeds a small, fast seeded PRNG (PCG32). Independent sub-stream
 
 ### 4. Physics: deterministic simulation in the core, fixed time step
 
-- **Deformable surfaces** (Collage Plane's tilt, bend, ripple and warp) use a position-based dynamics grid: the plane is a grid of particles joined by distance and bending constraints, driven by forces from the plan's motion events. This is cloth-like behavior, which a rigid-body engine like Rapier does not provide. It is a few hundred lines of plain TypeScript, which keeps it in the engine-neutral core.
-- **Fixed time step** of 1/240 s, independent of preview or export frame rate. State at time `t` is reached by stepping from the nearest earlier snapshot; snapshots are taken every 2 seconds and cached, which makes seeking cheap and gives the same state whether you play or seek (*Deterministic physics*).
+- **Deformable surfaces** (Collage Plane's tilt, bend, ripple and warp) use a damped elastic membrane: the plane is a grid of particles, each held by a spring to its rest height and coupled to its neighbours, driven by forces from the plan's motion events. This is cloth-like behavior, which a rigid-body engine like Rapier does not provide. It is a few hundred lines of plain TypeScript, which keeps it in the engine-neutral core.
+- **Coarse physics grid:** the simulation uses about 48 cells along the collage's long side, whatever the output resolution. The renderer interpolates it across its own finer mesh (the template's quality tier), so physics cost does not grow with 4K output.
+- **Fixed time step** of 1/240 s, independent of preview or export frame rate.
+- **Each move simulates from rest** *(revised during implementation)*. The spec requires the plane to be calm at the start of every hold, so the surface's state during a move never depends on earlier moves. Forces act during the first 70% of a move and the surface is faded exactly flat by its end. The state at time `t` is therefore reached by simulating at most one move, about 500 steps, from its start. Playback reuses the running simulation; a seek backwards restarts the move. This replaces the originally planned 2-second snapshot cache: it is simpler, it bounds the cost of every seek, and it gives the same state whether you play or seek (*Deterministic physics*).
 - **Rigid bodies (Rapier)** are not used by Collage Plane, so integrating Rapier is deferred to the Mobile template change. The simulator's interface (`stateAt(t)`, snapshot/restore) is designed so a Rapier-backed solver fits behind it; Rapier's deterministic build and its snapshot serialization map directly onto it.
 - **Camera motion** is computed in the core too: a curved path (cubic spline through pull-back and approach points) sampled with an easing profile, plus a critically damped spring for the overshoot-and-settle on arrival.
 
@@ -149,7 +151,7 @@ React, inside Electron, with four screens: Projects, Photos, Template & Music, a
 
 - [WebCodecs AAC encoding or 4K60 throughput falls short on Windows] → The spike is the first task; FFmpeg is a ready fallback for audio, video or both.
 - [GPU memory with 100 photos at 4K] → Capped working textures plus on-demand full-resolution textures for the featured photo (Decision 7); a 100-photo 4K export is part of the performance checks.
-- [Simulation too slow when seeking far into long videos] → Snapshots every 2 seconds bound the work per seek to 480 steps; the snapshot interval is tunable.
+- [Simulation too slow when seeking far into long videos] → Each move simulates from rest, so a seek costs at most one move of simulation on a coarse grid, wherever it lands.
 - [Plans change when code changes, breaking reproducible re-export across app versions] → The spec only promises it for the same app version; golden plans make unintended changes visible; the project stores the app and template versions it was planned with.
 - [Physics feel is subjective] → Motion parameters live in the template JSON so they can be tuned without code changes; a debug panel shows the parameters for the current move.
 - [HEIC decoding through WebAssembly is slow for many photos] → Decode once in workers at import, in parallel, and cache the working-size image.

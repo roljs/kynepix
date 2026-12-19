@@ -9,8 +9,8 @@
 
 ## 2. Export spike (de-risk before building on it)
 
-- [ ] 2.1 Build a throwaway Electron spike that renders a simple animated Three.js scene frame by frame and encodes it with WebCodecs and an MP4 muxer; verify a playable MP4 is produced on Windows (CI artifact)
-- [ ] 2.2 Measure encode throughput at 1080p30 and 4K60 and confirm AAC encoding through WebCodecs on Windows; record results and the chosen path (WebCodecs, FFmpeg, or mixed) in `docs/decisions/export-encoder.md`, and update design.md Decision 10 if it changes
+- [x] 2.1 Build a throwaway Electron spike that renders a simple animated Three.js scene frame by frame and encodes it with WebCodecs and an MP4 muxer; verify a playable MP4 is produced on Windows (CI artifact)
+- [x] 2.2 Measure encode throughput at 1080p30 and 4K60 and confirm AAC encoding through WebCodecs on Windows; record results and the chosen path (WebCodecs, FFmpeg, or mixed) in `docs/decisions/export-encoder.md`, and update design.md Decision 10 if it changes
 
 ## 3. Template format and catalog
 
@@ -31,9 +31,9 @@
 
 ## 5. Deterministic simulation
 
-- [ ] 5.1 Implement the fixed-step (1/240 s) simulator interface with `stateAt(t)`, snapshots every 2 s and restore; verify *Same state after a seek* in a unit test
-- [ ] 5.2 Implement the position-based-dynamics plane grid with tilt, bend, ripple and warp forces driven by motion events; verify tests that the plane is calm (displacement below a threshold) at the start of every hold
-- [ ] 5.3 Implement the camera path (spline plus easing) and the critically damped arrival spring; verify tests for continuity of position and velocity across keyframes
+- [x] 5.1 Implement the fixed-step (1/240 s) simulator interface with `stateAt(t)`, restarting each move from rest (design Decision 4, revised); verify *Same state after a seek* in a unit test
+- [x] 5.2 Implement the position-based-dynamics plane grid with tilt, bend, ripple and warp forces driven by motion events; verify tests that the plane is calm (displacement below a threshold) at the start of every hold
+- [x] 5.3 Implement the camera path (spline plus easing) and the critically damped arrival spring; verify tests for continuity of position and velocity across keyframes
 
 ## 6. Collage Plane template
 

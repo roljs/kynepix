@@ -4,3 +4,4 @@ export const CORE_VERSION = '0.1.0';
 export * from './template/index';
 export * from './random/pcg';
 export * from './plan/index';
+export * from './sim/index';
