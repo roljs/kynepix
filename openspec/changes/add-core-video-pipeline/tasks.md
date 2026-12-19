@@ -57,9 +57,9 @@
 
 ## 9. Renderer adapter and preview
 
-- [ ] 9.1 Implement the Three.js adapter: WebGPU with WebGL2 fallback, deformable plane mesh fed by the simulator, photo textures with mipmaps and on-demand full-resolution textures; verify Playwright screenshot tests at fixed times (*Frame at a given time*)
-- [ ] 9.2 Implement preview playback with play, pause, seek and restart, kept in sync with the music; verify *Seek in the preview* and *Slow device* (with artificial render delay)
-- [ ] 9.3 Implement graphics capability detection and messages; verify *Older graphics hardware* (forced WebGL2) and *No usable graphics* (forced failure)
+- [x] 9.1 Implement the Three.js adapter: WebGPU with WebGL2 fallback, deformable plane mesh fed by the simulator, photo textures with mipmaps and on-demand full-resolution textures; verify Playwright screenshot tests at fixed times (*Frame at a given time*)
+- [x] 9.2 Implement preview playback with play, pause, seek and restart, kept in sync with the music; verify *Seek in the preview* and *Slow device* (with artificial render delay)
+- [x] 9.3 Implement graphics capability detection and messages; verify *Older graphics hardware* (forced WebGL2) and *No usable graphics* (forced failure)
 
 ## 10. Video export
 
