@@ -15,11 +15,17 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json --emitDeclarationOnly && esbuild src/index.ts --bundle --format=esm --platform=neutral --target=es2022 --sourcemap --external:zod --outfile=dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "ajv": "^8.20.0",
+    "esbuild": "^0.28.2",
     "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }

@@ -14,10 +14,10 @@
 
 ## 3. Template format and catalog
 
-- [ ] 3.1 Define the template schema in `core/template` (all required sections, ranged/choice values, quality scaling, format version) and generate `packages/templates/schema.json`; verify unit tests for the *Missing section rejected* and *Template contains only data* scenarios
-- [ ] 3.2 Implement validation with field-path errors and major-version checks; verify tests for *Invalid template is hidden* and *Newer major version refused*
-- [ ] 3.3 Implement catalog loading with photo-count availability; verify tests for *Template list shown* and *Photo count outside template range*
-- [ ] 3.4 Document the template format in `docs/template-format.md`, with an annotated example; verify the example validates in a test
+- [x] 3.1 Define the template schema in `core/template` (all required sections, ranged/choice values, quality scaling, format version) and generate `packages/templates/schema.json`; verify unit tests for the *Missing section rejected* and *Template contains only data* scenarios
+- [x] 3.2 Implement validation with field-path errors and major-version checks; verify tests for *Invalid template is hidden* and *Newer major version refused*
+- [x] 3.3 Implement catalog loading with photo-count availability; verify tests for *Template list shown* and *Photo count outside template range*
+- [x] 3.4 Document the template format in `docs/template-format.md`, with an annotated example; verify the example validates in a test
 
 ## 4. Seeded planning foundation
 

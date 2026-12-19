@@ -5,12 +5,17 @@
   "description": "Built-in Kynepix template data files and the generated template JSON Schema.",
   "type": "module",
   "exports": {
-    "./*.json": "./*.json",
-    ".": "./index.json"
+    ".": "./index.json",
+    "./index.json": "./index.json",
+    "./schema.json": "./schema.json",
+    "./*.json": "./*.json"
   },
   "scripts": {
-    "build": "node -e \"JSON.parse(require('fs').readFileSync('index.json','utf8'))\"",
+    "build": "node scripts/build.mjs",
     "typecheck": "node -e \"\"",
-    "test": "node -e \"\""
+    "test": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@kynepix/core": "workspace:*"
   }
 }

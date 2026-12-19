@@ -1,0 +1,834 @@
+{
+  "title": "Kynepix template",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "formatVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "photoCount": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 100
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "additionalProperties": false
+    },
+    "layout": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "packed-plane"
+            },
+            "margin": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "choices": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  },
+                  "required": [
+                    "choices"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "maxCrop": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.25
+            },
+            "rowHeightJitter": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "choices": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  },
+                  "required": [
+                    "choices"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "margin",
+            "maxCrop",
+            "rowHeightJitter"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "choreography": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "shuffled-tour"
+            },
+            "order": {
+              "type": "string",
+              "enum": [
+                "shuffle",
+                "date",
+                "sequence"
+              ]
+            },
+            "maxAdjacentFraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "holdFill": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1
+            },
+            "flight": {
+              "type": "object",
+              "properties": {
+                "pullBack": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "number",
+                          "minimum": 1
+                        },
+                        "max": {
+                          "type": "number",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "choices": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 1
+                          }
+                        }
+                      },
+                      "required": [
+                        "choices"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "arcHeight": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "max": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 2
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "choices": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 2
+                          }
+                        }
+                      },
+                      "required": [
+                        "choices"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "overshoot": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.5
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 0.5
+                        },
+                        "max": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 0.5
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "choices": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 0.5
+                          }
+                        }
+                      },
+                      "required": [
+                        "choices"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "roll": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": -45,
+                      "maximum": 45
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "number",
+                          "minimum": -45,
+                          "maximum": 45
+                        },
+                        "max": {
+                          "type": "number",
+                          "minimum": -45,
+                          "maximum": 45
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "choices": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": -45,
+                            "maximum": 45
+                          }
+                        }
+                      },
+                      "required": [
+                        "choices"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "pullBack",
+                "arcHeight",
+                "overshoot",
+                "roll"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "order",
+            "maxAdjacentFraction",
+            "holdFill",
+            "flight"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "motion": {
+      "type": "object",
+      "properties": {
+        "palette": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "tilt",
+                  "bend",
+                  "ripple",
+                  "warp"
+                ]
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "strength": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "choices": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      }
+                    },
+                    "required": [
+                      "choices"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "frequency": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "choices": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "required": [
+                      "choices"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "weight",
+              "strength"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "energyResponse": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "stiffness": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 10
+            },
+            {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 10
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 10
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "choices": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 10
+                  }
+                }
+              },
+              "required": [
+                "choices"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "damping": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 10
+            },
+            {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 10
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 10
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "choices": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 10
+                  }
+                }
+              },
+              "required": [
+                "choices"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "palette",
+        "energyResponse",
+        "stiffness",
+        "damping"
+      ],
+      "additionalProperties": false
+    },
+    "timing": {
+      "type": "object",
+      "properties": {
+        "minHold": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "hold": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "choices": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              },
+              "required": [
+                "choices"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "move": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "choices": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              },
+              "required": [
+                "choices"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "suggestedLength": {
+          "type": "number",
+          "minimum": 15,
+          "maximum": 600
+        }
+      },
+      "required": [
+        "minHold",
+        "hold",
+        "move",
+        "suggestedLength"
+      ],
+      "additionalProperties": false
+    },
+    "quality": {
+      "type": "object",
+      "properties": {
+        "high": {
+          "type": "object",
+          "properties": {
+            "surfaceResolution": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 512
+            },
+            "shadows": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "surfaceResolution",
+            "shadows"
+          ],
+          "additionalProperties": false
+        },
+        "medium": {
+          "type": "object",
+          "properties": {
+            "surfaceResolution": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 512
+            },
+            "shadows": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "surfaceResolution",
+            "shadows"
+          ],
+          "additionalProperties": false
+        },
+        "low": {
+          "type": "object",
+          "properties": {
+            "surfaceResolution": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 512
+            },
+            "shadows": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "surfaceResolution",
+            "shadows"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "formatVersion",
+    "id",
+    "version",
+    "name",
+    "description",
+    "photoCount",
+    "layout",
+    "choreography",
+    "motion",
+    "timing",
+    "quality"
+  ],
+  "additionalProperties": false
+}

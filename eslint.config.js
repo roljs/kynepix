@@ -7,7 +7,8 @@ import globals from 'globals';
  * workspace packages and unseeded randomness (design.md, Decisions 1 and 3).
  */
 const coreBoundaries = {
-  files: ['packages/core/**/*.ts'],
+  files: ['packages/core/src/**/*.ts'],
+  ignores: ['**/*.test.ts'],
   languageOptions: {
     globals: { ...globals.es2022 },
   },
