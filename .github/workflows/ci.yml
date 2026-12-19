@@ -55,8 +55,10 @@ jobs:
           $setup = Get-ChildItem apps/desktop/release/Kynepix-Setup-*.exe | Select-Object -First 1
           Write-Host "Installing $($setup.Name) ($([math]::Round($setup.Length / 1MB)) MB)"
           Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
-          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Kynepix\Kynepix.exe'
-          if (!(Test-Path $exe)) { Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Recurse -Depth 1; throw "Kynepix.exe not found at $exe" }
+          $found = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Recurse -Depth 2 -Filter Kynepix.exe | Select-Object -First 1
+          if (!$found) { throw 'Kynepix.exe was not installed under %LOCALAPPDATA%\Programs' }
+          $exe = $found.FullName
+          Write-Host "Installed at $exe"
           "KYNEPIX_APP_EXE=$exe" >> $env:GITHUB_ENV
       - name: Launch the installed app
         run: pnpm exec playwright test --trace off --project=desktop installed

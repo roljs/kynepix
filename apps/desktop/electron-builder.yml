@@ -4,6 +4,9 @@ appId: app.kynepix.desktop
 productName: Kynepix
 executableName: Kynepix
 publish: null
+# The npm package name (@kynepix/desktop) would otherwise name the install folder.
+extraMetadata:
+  name: kynepix
 copyright: Copyright © Kynepix
 directories:
   output: release
