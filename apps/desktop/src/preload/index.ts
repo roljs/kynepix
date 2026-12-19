@@ -1,10 +1,47 @@
-import { contextBridge } from 'electron';
+import { contextBridge, ipcRenderer } from 'electron';
+import type { KynepixBridge } from '../shared/bridge';
 
-/** The narrow, typed bridge between the UI and the main process. Grows as features need it. */
-const kynepix = {
+const call =
+  <A extends unknown[], R>(channel: string) =>
+  (...args: A) =>
+    ipcRenderer.invoke(channel, ...args) as Promise<R>;
+
+/** The narrow, typed bridge between the UI and the main process. */
+const kynepix: KynepixBridge = {
   platform: process.platform,
+  appVersion: call('app:version'),
+  pickPhotos: call('photos:pick'),
+  pickPhotoFolder: call('photos:pickFolder'),
+  pickMusic: call('music:pick'),
+  readFile: call('file:read'),
+  fingerprint: call('file:fingerprint'),
+  exists: call('file:exists'),
+  relink: call('file:relink'),
+  projects: {
+    list: call('projects:list'),
+    load: call('projects:load'),
+    save: call('projects:save'),
+    saveThumbnail: call('projects:saveThumbnail'),
+    rename: call('projects:rename'),
+    duplicate: call('projects:duplicate'),
+    remove: call('projects:remove'),
+  },
+  export: {
+    chooseDestination: call('export:chooseDestination'),
+    begin: call('export:begin'),
+    write: call('export:write'),
+    finish: call('export:finish'),
+    abort: call('export:abort'),
+    reveal: call('export:reveal'),
+  },
+  onBeforeClose(handler) {
+    ipcRenderer.removeAllListeners('app:flush');
+    ipcRenderer.on('app:flush', () => {
+      void handler()
+        .catch(() => undefined)
+        .finally(() => ipcRenderer.send('app:flushed'));
+    });
+  },
 };
-
-export type KynepixBridge = typeof kynepix;
 
 contextBridge.exposeInMainWorld('kynepix', kynepix);

@@ -8,6 +8,7 @@ import {
   AudioBufferSource,
   CanvasSource,
   Mp4OutputFormat,
+  NullTarget,
   Output,
   QUALITY_HIGH,
   canEncodeAudio,
@@ -149,7 +150,6 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
  * per million pixels.
  */
 export async function measureExportSpeed(renderer: KynepixRenderer, sim: WorldSimulator, width: number, height: number, frames = 15): Promise<{ msPerMegapixelFrame: number }> {
-  const { NullTarget } = await import('mediabunny');
   const output = new Output({ format: new Mp4OutputFormat(), target: new NullTarget() });
   const video = new CanvasSource(renderer.canvas, { codec: 'avc', quality: QUALITY_HIGH, hardwareAcceleration: 'no-preference' });
   output.addVideoTrack(video, { frameRate: 30 });

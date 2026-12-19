@@ -41,6 +41,9 @@ importers:
       '@kynepix/renderer-three':
         specifier: workspace:*
         version: link:../../packages/renderer-three
+      '@kynepix/templates':
+        specifier: workspace:*
+        version: link:../../packages/templates
       libheif-js:
         specifier: ^1.23.7
         version: 1.23.7

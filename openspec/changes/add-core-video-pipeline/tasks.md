@@ -50,10 +50,10 @@
 
 ## 8. Photo import
 
-- [ ] 8.1 Implement file and folder selection through the preload bridge with format filtering and the 5–100 limits; verify Playwright tests for *Choose individual files*, *Choose a folder*, *Too few photos* and *Too many photos*
-- [ ] 8.2 Implement decoding: JPEG/PNG via `createImageBitmap`, HEIC via libheif WebAssembly in a worker, EXIF orientation, and working-size caching; verify tests for *HEIC photo accepted*, *Rotated phone photo* and *Unreadable file reported* using fixture images
+- [x] 8.1 Implement file and folder selection through the preload bridge with format filtering and the 5–100 limits; verify Playwright tests for *Choose individual files*, *Choose a folder*, *Too few photos* and *Too many photos*
+- [x] 8.2 Implement decoding: JPEG/PNG via `createImageBitmap`, HEIC via libheif WebAssembly in a worker, EXIF orientation, and working-size caching; verify tests for *HEIC photo accepted*, *Rotated phone photo* and *Unreadable file reported* using fixture images
 - [x] 8.3 Implement center-crop slot fitting; verify *Landscape photo in a square slot* by comparing rendered pixels
-- [ ] 8.4 Verify *Originals unchanged after export* (hash fixtures before and after an export) and *Works offline* (run the desktop tests with networking disabled)
+- [x] 8.4 Verify *Originals unchanged after export* (hash fixtures before and after an export) and *Works offline* (run the desktop tests with networking disabled)
 
 ## 9. Renderer adapter and preview
 
@@ -66,22 +66,22 @@
 - [x] 10.1 Implement frame-exact export on the encoder path chosen in task 2.2, with aspect ratio, resolution and frame rate presets; verify with `ffprobe` that *4K landscape*, *1080p square*, *Portrait video* and *60 fps export* produce the expected dimensions and frame counts
 - [x] 10.2 Probe encoder support per preset and benchmark slow presets; verify *Encoder cannot do 4K* by mocking the capability probe
 - [x] 10.3 Add the music track to the output; verify *Audio in sync* by checking that a click track's beats line up with planned move starts in the exported file
-- [ ] 10.4 Implement progress, cancel, temporary-file-then-rename, overwrite confirmation and disk-full handling; verify *Cancel mid-export*, *Disk full* (simulated write failure) and *Existing file*
+- [x] 10.4 Implement progress, cancel, temporary-file-then-rename, overwrite confirmation and disk-full handling; verify *Cancel mid-export*, *Disk full* (simulated write failure) and *Existing file*
 - [x] 10.5 Verify *Slow device still exact* and *Preview frame versus exported frame* by comparing simulator state and a rendered preview frame against the exported frame at the same time
 - [ ] 10.6 Verify *Plays in the system player* manually on Windows and record the result in the change's verification notes
 
 ## 11. Projects
 
-- [ ] 11.1 Implement the versioned project model and atomic, debounced autosave in the app data folder; verify *Settings restored* and *App closed after a change*
-- [ ] 11.2 Implement the project list (open, rename, duplicate, delete with thumbnail and date); verify *Delete a project* and *No account*
-- [ ] 11.3 Implement file fingerprints and missing-file relinking; verify *Photo folder moved*
-- [ ] 11.4 Store the music analysis cache in the project; verify *Analysis reused*
-- [ ] 11.5 Verify *Export again a month later* by exporting, reopening and re-exporting a fixture project and comparing frames
+- [x] 11.1 Implement the versioned project model and atomic, debounced autosave in the app data folder; verify *Settings restored* and *App closed after a change*
+- [x] 11.2 Implement the project list (open, rename, duplicate, delete with thumbnail and date); verify *Delete a project* and *No account*
+- [x] 11.3 Implement file fingerprints and missing-file relinking; verify *Photo folder moved*
+- [x] 11.4 Store the music analysis cache in the project; verify *Analysis reused*
+- [x] 11.5 Verify *Export again a month later* by exporting, reopening and re-exporting a fixture project and comparing frames
 
 ## 12. Desktop app UI
 
-- [ ] 12.1 Build the Projects, Photos, Template & Music, and Preview & Export screens in React; verify a Playwright end-to-end test that creates a project from fixture photos and a click track, picks Collage Plane, previews and exports
-- [ ] 12.2 Implement the add/replace/remove music flow and messages; verify *Add a track* and *Unsupported audio*
+- [x] 12.1 Build the Projects, Photos, Template & Music, and Preview & Export screens in React; verify a Playwright end-to-end test that creates a project from fixture photos and a click track, picks Collage Plane, previews and exports
+- [x] 12.2 Implement the add/replace/remove music flow and messages; verify *Add a track* and *Unsupported audio*
 - [ ] 12.3 Package a Windows installer with electron-builder; verify the CI artifact installs and launches on a Windows runner (smoke test)
 - [ ] 12.4 Update README.md with how to run, test and build the app; verify the documented commands work as written
 

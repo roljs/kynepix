@@ -25,6 +25,9 @@ jobs:
       - run: pnpm build
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Install ffmpeg (checks exported files)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: End-to-end tests (Linux, virtual display)
         if: runner.os == 'Linux'
         run: xvfb-run -a pnpm test:e2e
