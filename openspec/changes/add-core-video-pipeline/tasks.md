@@ -83,7 +83,7 @@
 - [x] 12.1 Build the Projects, Photos, Template & Music, and Preview & Export screens in React; verify a Playwright end-to-end test that creates a project from fixture photos and a click track, picks Collage Plane, previews and exports
 - [x] 12.2 Implement the add/replace/remove music flow and messages; verify *Add a track* and *Unsupported audio*
 - [x] 12.3 Package a Windows installer with electron-builder; verify the CI artifact installs and launches on a Windows runner (smoke test)
-- [ ] 12.4 Update README.md with how to run, test and build the app; verify the documented commands work as written
+- [x] 12.4 Update README.md with how to run, test and build the app; verify the documented commands work as written
 
 ## 13. Integration checks
 

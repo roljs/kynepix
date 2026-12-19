@@ -46,14 +46,18 @@ test('restarts from the beginning', async ({ page }) => {
 test('skips frames instead of slowing down when rendering is slow', async ({ page }) => {
   await page.evaluate(() => window.harness.preview.setRenderDelay(120)); // ~8 fps at best
   await page.evaluate(() => window.harness.preview.seek(10));
-  await page.evaluate(() => window.harness.preview.play());
-  const t0 = Date.now();
-  await page.waitForTimeout(2000);
-  const s = await page.evaluate(() => window.harness.preview.status());
-  const wall = (Date.now() - t0) / 1000;
+  // Timed inside the page from when playback has started, so test round trips do not count.
+  const run = await page.evaluate(async () => {
+    await window.harness.preview.play();
+    const t0 = performance.now();
+    const start = window.harness.preview.status().time;
+    await new Promise((r) => setTimeout(r, 2000));
+    return { s: window.harness.preview.status(), start, wall: (performance.now() - t0) / 1000 };
+  });
+  const s = run.s;
   expect(s.stats.skipped).toBeGreaterThan(0);
   expect(s.duration).toBe(90);
   // Video time kept pace with real time and the music.
-  expect(s.time - 10).toBeGreaterThan(wall - 0.5);
+  expect(s.time - run.start).toBeGreaterThan(run.wall - 0.3);
   expect(Math.abs(s.time - s.audioTime!)).toBeLessThan(0.05);
 });
