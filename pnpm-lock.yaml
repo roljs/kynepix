@@ -101,6 +101,9 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
+      '@kynepix/templates':
+        specifier: workspace:*
+        version: link:../templates
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0

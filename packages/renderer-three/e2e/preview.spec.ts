@@ -1,0 +1,53 @@
+// Preview playback (task 9.2).
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.harness?.ready === true);
+  const init = await page.evaluate(() => window.harness.init({ forceWebGL: true, musicSeconds: 90, width: 320, height: 180 }));
+  expect(init.ok).toBe(true);
+});
+
+// Scenario: Seek in the preview
+test('seeks to a time, shows that frame, and plays on from there in sync with the music', async ({ page }) => {
+  await page.evaluate(() => window.harness.preview.seek(65));
+  let s = await page.evaluate(() => window.harness.preview.status());
+  expect(s.lastFrame).toBe(65);
+  expect(s.audioTime).toBeCloseTo(65, 1);
+  await page.evaluate(() => window.harness.preview.play());
+  await page.waitForTimeout(1200);
+  s = await page.evaluate(() => window.harness.preview.status());
+  expect(s.playing).toBe(true);
+  expect(s.time).toBeGreaterThan(65.5);
+  expect(s.time).toBeLessThan(67.5);
+  // The picture follows the music: the last frame drawn is within a few frames of the audio position.
+  expect(Math.abs(s.lastFrame! - s.audioTime!)).toBeLessThan(0.25);
+  await page.evaluate(() => window.harness.preview.pause());
+  const paused = await page.evaluate(() => window.harness.preview.status());
+  await page.waitForTimeout(300);
+  expect((await page.evaluate(() => window.harness.preview.status())).time).toBe(paused.time);
+});
+
+test('restarts from the beginning', async ({ page }) => {
+  await page.evaluate(() => window.harness.preview.seek(40));
+  await page.evaluate(() => window.harness.preview.restart());
+  const s = await page.evaluate(() => window.harness.preview.status());
+  expect(s.time).toBe(0);
+  expect(s.lastFrame).toBe(0);
+});
+
+// Scenario: Slow device
+test('skips frames instead of slowing down when rendering is slow', async ({ page }) => {
+  await page.evaluate(() => window.harness.preview.setRenderDelay(120)); // ~8 fps at best
+  await page.evaluate(() => window.harness.preview.seek(10));
+  await page.evaluate(() => window.harness.preview.play());
+  const t0 = Date.now();
+  await page.waitForTimeout(2000);
+  const s = await page.evaluate(() => window.harness.preview.status());
+  const wall = (Date.now() - t0) / 1000;
+  expect(s.stats.skipped).toBeGreaterThan(0);
+  expect(s.duration).toBe(90);
+  // Video time kept pace with real time and the music.
+  expect(s.time - 10).toBeGreaterThan(wall - 0.5);
+  expect(Math.abs(s.time - s.audioTime!)).toBeLessThan(0.05);
+});

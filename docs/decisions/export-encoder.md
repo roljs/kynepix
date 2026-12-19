@@ -29,6 +29,14 @@ H.264 support for every resolution and frame-rate preset in
 | 1080p30 throughput | 2.1 fps (0.07× real time) | 5.7 fps (0.19×) |
 | 4K60 throughput | 0.7 fps (0.01×) | 2.1 fps (0.04×) |
 
+**macOS (GitHub runner, Apple paravirtual GPU through Metal):** AAC
+available; every H.264 preset available (software encoder); 4K30 at
+10.5 fps (0.35× real time) and 4K60 at 14.3 fps (0.24×). Frames were exact
+everywhere, but the 4K60 file **with audio** came out slightly more than one
+frame longer than the video: AAC encodes 1024-sample blocks (21.3 ms at
+48 kHz), and padding the last block made the audio track outlast the video
+by more than a 60 fps frame (16.7 ms).
+
 The exported 1080p30 file was checked independently with `ffprobe` on Linux:
 H.264 High profile, 1920×1080, 30 fps, exactly 180 frames, 6.000 s.
 
@@ -50,7 +58,11 @@ again by task 13.1 (100 photos, 4K60, 3 minutes).
    system AAC encoder). On Linux, where Chromium has no AAC encoder, Linux is
    not a product target; development builds there export video without
    audio, or with Opus in a separate test path.
-4. **Frame-exact export works independently of render speed:** each frame is
+4. **Trim the music to whole AAC blocks.** The app hands the encoder
+   `floor(duration × sampleRate / 1024) × 1024` samples, so no block is
+   padded and the file's duration stays within one frame of the plan (the
+   music may end up to 21 ms early, which nobody hears).
+5. **Frame-exact export works independently of render speed:** each frame is
    rendered at `t = n / fps` and given that timestamp, so a slow machine
    produces the same video, only later.
 

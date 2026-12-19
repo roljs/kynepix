@@ -10,7 +10,7 @@ export default defineConfig({
       use: {
         baseURL: 'http://localhost:5174',
         browserName: 'chromium',
-        launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+        launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] },
       },
     },
     {
