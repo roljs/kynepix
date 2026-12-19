@@ -52,7 +52,7 @@
 
 - [ ] 8.1 Implement file and folder selection through the preload bridge with format filtering and the 5–100 limits; verify Playwright tests for *Choose individual files*, *Choose a folder*, *Too few photos* and *Too many photos*
 - [ ] 8.2 Implement decoding: JPEG/PNG via `createImageBitmap`, HEIC via libheif WebAssembly in a worker, EXIF orientation, and working-size caching; verify tests for *HEIC photo accepted*, *Rotated phone photo* and *Unreadable file reported* using fixture images
-- [ ] 8.3 Implement center-crop slot fitting; verify *Landscape photo in a square slot* by comparing rendered pixels
+- [x] 8.3 Implement center-crop slot fitting; verify *Landscape photo in a square slot* by comparing rendered pixels
 - [ ] 8.4 Verify *Originals unchanged after export* (hash fixtures before and after an export) and *Works offline* (run the desktop tests with networking disabled)
 
 ## 9. Renderer adapter and preview
@@ -63,11 +63,11 @@
 
 ## 10. Video export
 
-- [ ] 10.1 Implement frame-exact export on the encoder path chosen in task 2.2, with aspect ratio, resolution and frame rate presets; verify with `ffprobe` that *4K landscape*, *1080p square*, *Portrait video* and *60 fps export* produce the expected dimensions and frame counts
-- [ ] 10.2 Probe encoder support per preset and benchmark slow presets; verify *Encoder cannot do 4K* by mocking the capability probe
-- [ ] 10.3 Add the music track to the output; verify *Audio in sync* by checking that a click track's beats line up with planned move starts in the exported file
+- [x] 10.1 Implement frame-exact export on the encoder path chosen in task 2.2, with aspect ratio, resolution and frame rate presets; verify with `ffprobe` that *4K landscape*, *1080p square*, *Portrait video* and *60 fps export* produce the expected dimensions and frame counts
+- [x] 10.2 Probe encoder support per preset and benchmark slow presets; verify *Encoder cannot do 4K* by mocking the capability probe
+- [x] 10.3 Add the music track to the output; verify *Audio in sync* by checking that a click track's beats line up with planned move starts in the exported file
 - [ ] 10.4 Implement progress, cancel, temporary-file-then-rename, overwrite confirmation and disk-full handling; verify *Cancel mid-export*, *Disk full* (simulated write failure) and *Existing file*
-- [ ] 10.5 Verify *Slow device still exact* and *Preview frame versus exported frame* by comparing simulator state and a rendered preview frame against the exported frame at the same time
+- [x] 10.5 Verify *Slow device still exact* and *Preview frame versus exported frame* by comparing simulator state and a rendered preview frame against the exported frame at the same time
 - [ ] 10.6 Verify *Plays in the system player* manually on Windows and record the result in the change's verification notes
 
 ## 11. Projects

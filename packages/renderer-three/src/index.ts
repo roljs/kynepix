@@ -5,3 +5,5 @@ export const RENDERER_INFO = { name: 'three', coreVersion: CORE_VERSION } as con
 
 export * from './KynepixRenderer';
 export * from './PreviewPlayer';
+export * from './export/presets';
+export * from './export/VideoExporter';

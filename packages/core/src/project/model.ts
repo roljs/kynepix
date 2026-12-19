@@ -1,0 +1,171 @@
+// The project document (specs/project-storage): everything needed to
+// re-create a video. Photos and music are referenced in place, never copied.
+import { z } from 'zod';
+import { ANALYSIS_VERSION, type MusicAnalysis } from '../music/analyze';
+import type { AspectRatio, PlanInputs } from '../plan/types';
+import { isSeed } from '../random/pcg';
+import type { RollState } from '../plan/reroll';
+
+export const PROJECT_FORMAT = 1;
+
+export const RESOLUTIONS = ['720p', '1080p', '1440p', '4K'] as const;
+export const FRAME_RATES = [24, 25, 30, 50, 60] as const;
+export const ASPECT_RATIOS = ['16:9', '9:16', '1:1'] as const;
+export type Resolution = (typeof RESOLUTIONS)[number];
+export type FrameRate = (typeof FRAME_RATES)[number];
+
+/** Identifies a file's content cheaply, to recognise it after it moves. */
+export const fingerprintSchema = z.strictObject({
+  size: z.number().int().nonnegative(),
+  modifiedMs: z.number(),
+  /** Hex SHA-256 of the file's first 64 KiB. */
+  headHash: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type Fingerprint = z.infer<typeof fingerprintSchema>;
+
+export const projectPhotoSchema = z.strictObject({
+  id: z.string().min(1),
+  path: z.string().min(1),
+  fingerprint: fingerprintSchema,
+  /** Size after applying EXIF orientation. */
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  takenAt: z.number().optional(),
+});
+export type ProjectPhoto = z.infer<typeof projectPhotoSchema>;
+
+const analysisSchema = z.object({
+  version: z.number().int(),
+  duration: z.number().positive(),
+  tempo: z.number(),
+  confidence: z.number(),
+  beats: z.array(z.number()),
+  beatReliable: z.boolean(),
+  energy: z.array(z.number()),
+  energyRate: z.number().positive(),
+});
+
+export const projectSchema = z.strictObject({
+  format: z.literal(PROJECT_FORMAT),
+  id: z.string().min(1),
+  name: z.string().min(1).max(120),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  appVersion: z.string(),
+  photos: z.array(projectPhotoSchema).max(100),
+  templateId: z.string(),
+  templateVersion: z.string().optional(),
+  roll: z.strictObject({
+    seed: z.number().refine(isSeed, 'must be a 32-bit unsigned integer'),
+    moveSeeds: z.record(z.string(), z.number().refine(isSeed)),
+    history: z.array(z.strictObject({ seed: z.number(), moveSeeds: z.record(z.string(), z.number()) })),
+  }),
+  pinnedFirst: z.string().optional(),
+  pinnedLast: z.string().optional(),
+  aspect: z.enum(ASPECT_RATIOS),
+  /** Video length in seconds when there is no music. */
+  length: z.number().min(15).max(600).optional(),
+  allowShortHolds: z.boolean(),
+  music: z
+    .strictObject({
+      path: z.string(),
+      fingerprint: fingerprintSchema,
+      analysis: analysisSchema.optional(),
+    })
+    .optional(),
+  export: z.strictObject({
+    resolution: z.enum(RESOLUTIONS),
+    frameRate: z.union(FRAME_RATES.map((f) => z.literal(f)) as [z.ZodLiteral<24>, z.ZodLiteral<25>, z.ZodLiteral<30>, z.ZodLiteral<50>, z.ZodLiteral<60>]),
+    lastFolder: z.string().optional(),
+  }),
+});
+export type Project = z.infer<typeof projectSchema>;
+
+export interface NewProjectOptions {
+  id: string;
+  name: string;
+  now: number;
+  seed: number;
+  appVersion: string;
+  templateId?: string;
+}
+
+export function createProject(o: NewProjectOptions): Project {
+  return {
+    format: PROJECT_FORMAT,
+    id: o.id,
+    name: o.name,
+    createdAt: o.now,
+    updatedAt: o.now,
+    appVersion: o.appVersion,
+    photos: [],
+    templateId: o.templateId ?? 'collage-plane',
+    roll: { seed: o.seed, moveSeeds: {}, history: [] },
+    aspect: '16:9',
+    allowShortHolds: false,
+    export: { resolution: '1080p', frameRate: 30 },
+  };
+}
+
+export type ParseResult = { ok: true; project: Project } | { ok: false; error: string };
+
+/** Reads a saved project, migrating older formats. */
+export function parseProject(data: unknown): ParseResult {
+  const format = (data as { format?: unknown } | null)?.format;
+  if (typeof format === 'number' && format > PROJECT_FORMAT) {
+    return { ok: false, error: `this project was saved by a newer version of Kynepix (format ${format})` };
+  }
+  const r = projectSchema.safeParse(data);
+  if (!r.success) return { ok: false, error: r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') };
+  return { ok: true, project: r.data };
+}
+
+/** Roll state with numeric move indices, as the planner expects. */
+export function rollStateOf(project: Project): RollState {
+  const toNum = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [Number(k), v]));
+  return {
+    seed: project.roll.seed,
+    moveSeeds: toNum(project.roll.moveSeeds),
+    history: project.roll.history.map((h) => ({ seed: h.seed, moveSeeds: toNum(h.moveSeeds) })),
+  };
+}
+
+export function withRollState(project: Project, roll: RollState): Project {
+  const toStr = (m: Record<number, number>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [String(k), v]));
+  return {
+    ...project,
+    roll: { seed: roll.seed, moveSeeds: toStr(roll.moveSeeds), history: roll.history.map((h) => ({ seed: h.seed, moveSeeds: toStr(h.moveSeeds) })) },
+  };
+}
+
+/** The music analysis stored in the project, if it is current. */
+export function cachedAnalysis(project: Project): MusicAnalysis | undefined {
+  const a = project.music?.analysis;
+  return a && a.version === ANALYSIS_VERSION ? a : undefined;
+}
+
+/** Planner inputs for a project. `music` must be the project's current analysis when it has music. */
+export function planInputsFor(project: Project, music: MusicAnalysis | undefined, quality: PlanInputs['quality'] = 'high'): PlanInputs {
+  const roll = rollStateOf(project);
+  return {
+    photos: project.photos.map((p) => ({ id: p.id, width: p.width, height: p.height, takenAt: p.takenAt })),
+    seed: roll.seed,
+    moveSeeds: roll.moveSeeds,
+    aspect: project.aspect as AspectRatio,
+    length: project.length,
+    music,
+    pinnedFirst: project.pinnedFirst,
+    pinnedLast: project.pinnedLast,
+    allowShortHolds: project.allowShortHolds,
+    quality,
+  };
+}
+
+/** Output frame size for a resolution preset and aspect ratio: the preset sets the short side. */
+export function outputSize(resolution: Resolution, aspect: AspectRatio): { width: number; height: number } {
+  const short = { '720p': 720, '1080p': 1080, '1440p': 1440, '4K': 2160 }[resolution];
+  const long = Math.round((short * 16) / 9);
+  if (aspect === '16:9') return { width: long, height: short };
+  if (aspect === '9:16') return { width: short, height: long };
+  return { width: short, height: short };
+}

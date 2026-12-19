@@ -6,3 +6,4 @@ export * from './random/pcg';
 export * from './plan/index';
 export * from './sim/index';
 export * from './music/index';
+export * from './project/index';

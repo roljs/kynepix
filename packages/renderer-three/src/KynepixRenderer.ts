@@ -175,7 +175,7 @@ export class KynepixRenderer {
   async render(state: WorldState): Promise<void> {
     if (!this.plan) throw new Error('setPlan must be called before render');
     this.pose(state);
-    await this.renderer.renderAsync(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
   }
 
   get canvas(): HTMLCanvasElement | OffscreenCanvas {

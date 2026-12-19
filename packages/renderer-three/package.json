@@ -21,6 +21,8 @@
   },
   "dependencies": {
     "@kynepix/core": "workspace:*",
+    "@mediabunny/aac-encoder": "^1.66.8",
+    "mediabunny": "^1.66.8",
     "three": "^0.187.0"
   },
   "devDependencies": {

@@ -1,8 +1,9 @@
 // Rendering test harness. Builds a real Collage Plane plan with synthetic,
 // numbered photos and exposes hooks on `window.harness` for Playwright.
-import { generatePlan, validateTemplate, WorldSimulator, type AspectRatio, type ScenePlan } from '@kynepix/core';
+import { centreCrop, generatePlan, validateTemplate, WorldSimulator, type AspectRatio, type ScenePlan } from '@kynepix/core';
 import collagePlane from '@kynepix/templates/collage-plane.json';
-import { GraphicsUnavailableError, KynepixRenderer, PreviewPlayer, RENDERER_INFO, type PhotoImage } from '../src/index';
+import { ALL_FORMATS, AudioBufferSink, BufferSource, BufferTarget, CanvasSink, Input } from 'mediabunny';
+import { exportVideo, GraphicsUnavailableError, KynepixRenderer, PreviewPlayer, RENDERER_INFO, type PhotoImage } from '../src/index';
 
 const SHAPES: Array<[number, number]> = [
   [600, 400],
@@ -48,6 +49,8 @@ interface InitOptions {
   breakGraphics?: boolean;
   /** Seconds of generated click-track music (120 BPM) to attach; the video follows its length. */
   musicSeconds?: number;
+  /** Video length in seconds without music (default 60). */
+  length?: number;
 }
 
 /** A 16-bit mono WAV click track at 120 BPM. */
@@ -83,6 +86,8 @@ let sim: WorldSimulator | undefined;
 let plan: ScenePlan | undefined;
 let player: PreviewPlayer | undefined;
 let audio: HTMLAudioElement | undefined;
+let musicBlob: Blob | undefined;
+let images = new Map<string, PhotoImage>();
 
 async function init(opts: InitOptions = {}) {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -106,7 +111,8 @@ async function init(opts: InitOptions = {}) {
   audio?.pause();
   audio = undefined;
   if (opts.musicSeconds) {
-    audio = new Audio(URL.createObjectURL(clickWav(opts.musicSeconds)));
+    musicBlob = clickWav(opts.musicSeconds);
+    audio = new Audio(URL.createObjectURL(musicBlob));
     await new Promise((res, rej) => {
       audio!.onloadedmetadata = res;
       audio!.onerror = rej;
@@ -114,7 +120,7 @@ async function init(opts: InitOptions = {}) {
     const beats = Array.from({ length: Math.floor(opts.musicSeconds * 2) }, (_, i) => i * 0.5);
     music = { duration: audio.duration, beats, beatReliable: true, energy: [], energyRate: 10 };
   }
-  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: 60, music });
+  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: opts.length ?? 60, music });
   if (!r.ok) throw new Error('timing warning');
   plan = r.plan;
   sim = new WorldSimulator(plan);
@@ -125,7 +131,7 @@ async function init(opts: InitOptions = {}) {
     if (err instanceof GraphicsUnavailableError) return { ok: false as const, error: err.message };
     throw err;
   }
-  const images = new Map<string, PhotoImage>(photos.map((p, i) => [p.id, card(i, p.width, p.height)]));
+  images = new Map<string, PhotoImage>(photos.map((p, i) => [p.id, card(i, p.width, p.height)]));
   renderer.setPlan(plan, images);
   player?.dispose();
   const frames: number[] = [];
@@ -187,6 +193,192 @@ function centreIsPhoto(): boolean {
   return true;
 }
 
+const bytesToBase64 = (b: Uint8Array) => {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
+interface ExportOptions {
+  width: number;
+  height: number;
+  fps: number;
+  /** Export only the first `seconds` of the video (keeps 4K tests short). */
+  seconds?: number;
+  audio?: boolean;
+  frameDelayMs?: number;
+  /** Times at which to compare the exported frame with a preview render of the same time. */
+  compareAt?: number[];
+}
+
+/** Exports the current plan and reads the file back: metadata, audio onsets and frame comparisons. */
+async function exportClip(o: ExportOptions) {
+  if (!plan || !sim) throw new Error('init first');
+  const canvas = document.createElement('canvas');
+  canvas.width = o.width;
+  canvas.height = o.height;
+  const r = await KynepixRenderer.create({ canvas, width: o.width, height: o.height, forceWebGL: true });
+  r.setPlan(plan, images);
+  const clipPlan = o.seconds ? { ...plan, duration: o.seconds } : plan;
+  const clipSim = { plan: clipPlan, stateAt: (t: number) => sim!.stateAt(t) } as WorldSimulator;
+  let audioBuffer: AudioBuffer | undefined;
+  if (o.audio && musicBlob) {
+    const ctx = new OfflineAudioContext(2, 48000, 48000);
+    audioBuffer = await ctx.decodeAudioData(await musicBlob.arrayBuffer());
+  }
+  const target = new BufferTarget();
+  const progress: number[] = [];
+  const t0 = performance.now();
+  const result = await exportVideo({
+    renderer: r,
+    sim: clipSim,
+    width: o.width,
+    height: o.height,
+    frameRate: o.fps,
+    audio: audioBuffer,
+    target,
+    frameDelayMs: o.frameDelayMs,
+    onProgress: (p) => progress.push(p.fraction),
+  });
+  const exportMs = performance.now() - t0;
+  const bytes = new Uint8Array(target.buffer!);
+
+  const input = new Input({ source: new BufferSource(bytes), formats: ALL_FORMATS });
+  const vtrack = (await input.getPrimaryVideoTrack())!;
+  const stats = await vtrack.computePacketStats();
+  const atrack = await input.getPrimaryAudioTrack();
+  const onsets: number[] = [];
+  let audioCodec: string | null = null;
+  const audioDebug = { buffers: 0, peak: 0, decodable: false };
+  if (atrack) {
+    audioCodec = atrack.codec;
+    // Click onsets: where the level jumps after a quiet stretch.
+    audioDebug.decodable = await atrack.canDecode();
+    const sink = new AudioBufferSink(atrack);
+    let quiet = Infinity;
+    for await (const { buffer, timestamp } of sink.buffers()) {
+      const d = buffer.getChannelData(0);
+      audioDebug.buffers++;
+      for (const x of d) audioDebug.peak = Math.max(audioDebug.peak, Math.abs(x));
+      for (let i = 0; i < d.length; i++) {
+        const v = Math.abs(d[i]!);
+        // A click starts where the level passes 0.2 after at least 0.2 s without passing it.
+        if (v > 0.2) {
+          if (quiet > buffer.sampleRate * 0.2) onsets.push(timestamp + i / buffer.sampleRate);
+          quiet = 0;
+        } else quiet++;
+      }
+    }
+  }
+  // Compare exported frames with the preview drawn at the same times.
+  const frameDiffs: number[] = [];
+  if (o.compareAt?.length) {
+    const sink = new CanvasSink(vtrack, { poolSize: 1 });
+    for (const t of o.compareAt) {
+      const frame = await sink.getCanvas(t + 0.25 / o.fps);
+      await r.render(sim.stateAt(Math.round(t * o.fps) / o.fps));
+      frameDiffs.push(meanDifference(r.canvas as HTMLCanvasElement, frame!.canvas as HTMLCanvasElement));
+    }
+  }
+  r.dispose();
+  return {
+    result,
+    exportMs,
+    progress: { count: progress.length, last: progress.at(-1) ?? 0 },
+    width: vtrack.displayWidth,
+    height: vtrack.displayHeight,
+    packets: stats.packetCount,
+    fps: stats.averagePacketRate,
+    duration: await input.computeDuration(),
+    videoCodec: vtrack.codec,
+    audioCodec,
+    onsets,
+    audioDebug,
+    frameDiffs,
+    base64: bytes.length < 40e6 ? bytesToBase64(bytes) : null,
+  };
+}
+
+/** Mean absolute difference per channel (0..255) between two same-size canvases. */
+function meanDifference(a: HTMLCanvasElement, b: HTMLCanvasElement): number {
+  const read = (c: HTMLCanvasElement) => {
+    const copy = document.createElement('canvas');
+    copy.width = a.width;
+    copy.height = a.height;
+    const ctx = copy.getContext('2d')!;
+    ctx.drawImage(c, 0, 0, a.width, a.height);
+    return ctx.getImageData(0, 0, a.width, a.height).data;
+  };
+  const x = read(a);
+  const y = read(b);
+  let sum = 0;
+  for (let i = 0; i < x.length; i += 4) sum += Math.abs(x[i]! - y[i]!) + Math.abs(x[i + 1]! - y[i + 1]!) + Math.abs(x[i + 2]! - y[i + 2]!);
+  return sum / ((x.length / 4) * 3);
+}
+
+/**
+ * Centre-crop check: photo p1 becomes a 3:2 image with coloured bands shown in
+ * a square slot. Red and blue bands sit in the parts that must be cropped away,
+ * yellow bands just inside them.
+ */
+async function cropCheck() {
+  if (!plan || !renderer || !sim) throw new Error('init first');
+  const img = document.createElement('canvas');
+  img.width = 600;
+  img.height = 400;
+  const g = img.getContext('2d')!;
+  const band = (x: number, w: number, c: string) => {
+    g.fillStyle = c;
+    g.fillRect(x, 0, w, 400);
+  };
+  band(0, 100, '#ff0000');
+  band(100, 12, '#ffff00');
+  band(112, 376, '#00c000');
+  band(488, 12, '#ffff00');
+  band(500, 100, '#0000ff');
+  const side = Math.min(plan.photos[0]!.width, plan.photos[0]!.height);
+  const cropped: ScenePlan = {
+    ...plan,
+    photos: plan.photos.map((p, i) => (i === 0 ? { ...p, width: side, height: side, crop: centreCrop(600, 400, 1) } : p)),
+  };
+  const local = new Map(images);
+  local.set(plan.photos[0]!.photoId, img);
+  renderer.setPlan(cropped, local);
+  const visit = plan.visits.find((v) => v.photoId === plan!.photos[0]!.photoId)!;
+  await renderer.render(new WorldSimulator(cropped).stateAt((visit.holdStart + visit.holdEnd) / 2));
+  const src = renderer.canvas as HTMLCanvasElement;
+  const copy = document.createElement('canvas');
+  copy.width = src.width;
+  copy.height = src.height;
+  const ctx = copy.getContext('2d')!;
+  ctx.drawImage(src, 0, 0);
+  const row = Math.floor(src.height / 2);
+  const { data } = ctx.getImageData(0, row, src.width, 1);
+  const px = (x: number) => [data[x * 4]!, data[x * 4 + 1]!, data[x * 4 + 2]!] as const;
+  const isBackground = ([r, g2, b]: readonly number[]) => r! + g2! + b! < 60;
+  const kind = ([r, g2, b]: readonly number[]) =>
+    r! > 120 && g2! > 120 && b! < 90 ? 'yellow' : r! > 120 && g2! < 80 && b! < 80 ? 'red' : b! > 120 && r! < 80 && g2! < 80 ? 'blue' : g2! > 80 && r! < 80 ? 'green' : 'other';
+  const mid = Math.floor(src.width / 2);
+  let left = mid;
+  while (left > 0 && !isBackground(px(left - 1))) left--;
+  let right = mid;
+  while (right < src.width - 1 && !isBackground(px(right + 1))) right++;
+  const kinds = Array.from({ length: right - left + 1 }, (_, i) => kind(px(left + i)));
+  const run = (from: number, step: number) => {
+    let n = 0;
+    for (let i = from; i >= 0 && i < kinds.length && kinds[i] !== 'green'; i += step) if (kinds[i] === 'yellow') n++;
+    return n;
+  };
+  renderer.setPlan(plan, images);
+  return {
+    width: right - left + 1,
+    centre: kinds[Math.floor(kinds.length / 2)],
+    redOrBlue: kinds.filter((k) => k === 'red' || k === 'blue').length,
+    yellowLeft: run(0, 1),
+    yellowRight: run(kinds.length - 1, -1),
+  };
+}
+
 declare global {
   interface Window {
     harness: {
@@ -197,8 +389,10 @@ declare global {
       coverage: typeof coverage;
       plan: () => ScenePlan | undefined;
       preview: typeof preview;
+      exportClip: typeof exportClip;
+      cropCheck: typeof cropCheck;
     };
   }
 }
 
-window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, plan: () => plan, preview };
+window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, plan: () => plan, preview, exportClip, cropCheck };
