@@ -1,0 +1,16 @@
+{
+  "name": "@kynepix/templates",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Built-in Kynepix template data files and the generated template JSON Schema.",
+  "type": "module",
+  "exports": {
+    "./*.json": "./*.json",
+    ".": "./index.json"
+  },
+  "scripts": {
+    "build": "node -e \"JSON.parse(require('fs').readFileSync('index.json','utf8'))\"",
+    "typecheck": "node -e \"\"",
+    "test": "node -e \"\""
+  }
+}

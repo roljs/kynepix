@@ -1,0 +1,25 @@
+{
+  "name": "@kynepix/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Engine-neutral core: templates, scene planning, simulation, music analysis, projects.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@kynepix/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.12"
+  }
+}

@@ -2,9 +2,9 @@
 
 ## 1. Repository scaffolding
 
-- [ ] 1.1 Create the pnpm workspace with `packages/core`, `packages/renderer-three`, `packages/templates` and `apps/desktop`, TypeScript strict mode and shared configs; verify `pnpm install` and `pnpm -r build` succeed
-- [ ] 1.2 Add lint rules forbidding `core` from importing the DOM, Three.js, other packages or `Math.random`; verify a deliberate violating import fails `pnpm lint`
-- [ ] 1.3 Set up Vitest (core) and Playwright (renderer, desktop); verify one placeholder test in each runs with `pnpm test`
+- [x] 1.1 Create the pnpm workspace with `packages/core`, `packages/renderer-three`, `packages/templates` and `apps/desktop`, TypeScript strict mode and shared configs; verify `pnpm install` and `pnpm -r build` succeed
+- [x] 1.2 Add lint rules forbidding `core` from importing the DOM, Three.js, other packages or `Math.random`; verify a deliberate violating import fails `pnpm lint`
+- [x] 1.3 Set up Vitest (core) and Playwright (renderer, desktop); verify one placeholder test in each runs with `pnpm test`
 - [ ] 1.4 Add GitHub Actions CI running lint, build and tests on `windows-latest` and `ubuntu-latest`; verify a green run on `main`
 
 ## 2. Export spike (de-risk before building on it)

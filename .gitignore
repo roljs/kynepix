@@ -2,3 +2,10 @@ node_modules/
 .DS_Store
 Thumbs.db
 .env
+dist/
+out/
+release/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
