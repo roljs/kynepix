@@ -44,9 +44,9 @@
 
 ## 7. Music analysis
 
-- [ ] 7.1 Implement onset strength, tempo estimation, dynamic-programming beat tracking, energy curve and confidence in `core/music`; verify with synthetic click tracks at 90, 120 and 150 BPM that detected beats are within 10 ms of the truth
-- [ ] 7.2 Align camera moves to beats and map energy to motion strength within template bounds; verify *Moves aligned to beats* and *Quiet and loud passages*
-- [ ] 7.3 Implement the low-confidence path; verify *Ambient track* with a synthetic beatless signal
+- [x] 7.1 Implement onset strength, tempo estimation, dynamic-programming beat tracking, energy curve and confidence in `core/music`; verify with synthetic click tracks at 90, 120 and 150 BPM that detected beats are within 10 ms of the truth
+- [x] 7.2 Align camera moves to beats and map energy to motion strength within template bounds; verify *Moves aligned to beats* and *Quiet and loud passages*
+- [x] 7.3 Implement the low-confidence path; verify *Ambient track* with a synthetic beatless signal
 
 ## 8. Photo import
 
