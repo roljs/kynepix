@@ -100,6 +100,17 @@ describe('projects store', () => {
     expect(existsSync(photo)).toBe(true);
   });
 
+  // Scenario: App closed after a change (an autosave and the close-time save overlap)
+  it('keeps the last of several overlapping saves', async () => {
+    const store = new ProjectsStore(tmp);
+    const p = project();
+    await Promise.all(
+      (['720p', '1080p', '1440p', '4K'] as const).map((resolution, i) => store.save({ ...p, updatedAt: i, export: { ...p.export, resolution } })),
+    );
+    expect((await store.load('p1')).export.resolution).toBe('4K');
+    expect(readdirSync(path.join(tmp, 'p1'))).toEqual(['project.json']);
+  });
+
   it('writes atomically and refuses unsafe ids', async () => {
     const store = new ProjectsStore(tmp);
     await store.save(project());
