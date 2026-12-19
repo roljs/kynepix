@@ -35,7 +35,7 @@ export async function runExport(r: ExportRequest): Promise<string> {
       height,
       frameRate: r.project.export.frameRate,
       audio: r.music,
-      target: new StreamTarget(writable, { chunked: true, chunkSize: 8 * 1024 * 1024 }),
+      target: new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 }),
       signal: r.signal,
       onProgress: r.onProgress,
     });

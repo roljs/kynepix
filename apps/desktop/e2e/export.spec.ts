@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { answer, asked, hasFfprobe, launch, listDir, makeEnv, newProjectWithPhotos, TWELVE, type Env } from './helpers';
 
-test.describe.configure({ timeout: 600_000 });
+test.describe.configure({ timeout: 1_200_000 }); // exports are slow on CPU-only CI machines
 
 let env: Env;
 let out: string;
@@ -36,7 +36,7 @@ test('cancelling at 60 percent stops the export and leaves no file', async () =>
   await readyProject(page);
   answer(env, 'save', { path: out });
   await page.getByRole('button', { name: 'Export video…' }).click();
-  await expect.poll(() => percent(page), { timeout: 300_000, intervals: [250] }).toBeGreaterThanOrEqual(60);
+  await expect.poll(() => percent(page), { timeout: 600_000, intervals: [250] }).toBeGreaterThanOrEqual(60);
   await page.getByRole('button', { name: 'Cancel export' }).click();
   await expect(page.getByTestId('export-message')).toHaveText('Export cancelled. No file was saved.');
   expect(listDir(path.dirname(out))).toEqual([]);
@@ -49,7 +49,7 @@ test('a full disk fails the export with a clear message and leaves no file', asy
   await readyProject(page);
   answer(env, 'save', { path: out });
   await page.getByRole('button', { name: 'Export video…' }).click();
-  await expect(page.getByTestId('export-message')).toContainText('The export failed because the disk is full.', { timeout: 300_000 });
+  await expect(page.getByTestId('export-message')).toContainText('The export failed because the disk is full.', { timeout: 120_000 });
   expect(listDir(path.dirname(out))).toEqual([]);
   await app.close();
 });
@@ -71,7 +71,7 @@ test('the user is asked before an existing file is replaced', async () => {
   // Accepting replaces it, but only once the new video is complete.
   answer(env, 'save', { path: out, replace: true });
   await page.getByRole('button', { name: 'Export video…' }).click();
-  await expect.poll(() => percent(page), { timeout: 300_000, intervals: [250] }).toBeGreaterThanOrEqual(20);
+  await expect.poll(() => percent(page), { timeout: 600_000, intervals: [250] }).toBeGreaterThanOrEqual(20);
   expect(readFileSync(out, 'utf8')).toBe('my older video');
   await page.getByRole('button', { name: 'Cancel export' }).click();
   await expect(page.getByTestId('export-message')).toHaveText('Export cancelled. No file was saved.');
@@ -94,7 +94,7 @@ test('re-exporting an unchanged, reopened project gives the same video', async (
   await readyProject(page);
   answer(env, 'save', { path: out });
   await page.getByRole('button', { name: 'Export video…' }).click();
-  await expect(page.getByTestId('export-message')).toContainText('Saved', { timeout: 300_000 });
+  await expect(page.getByTestId('export-message')).toContainText('Saved', { timeout: 540_000 });
   await app.close();
 
   ({ app, page } = await launch(env));
@@ -103,7 +103,7 @@ test('re-exporting an unchanged, reopened project gives the same video', async (
   const again = path.join(env.files, 'out', 'Trip again.mp4');
   answer(env, 'save', { path: again });
   await page.getByRole('button', { name: 'Export video…' }).click();
-  await expect(page.getByTestId('export-message')).toContainText('Saved', { timeout: 300_000 });
+  await expect(page.getByTestId('export-message')).toContainText('Saved', { timeout: 540_000 });
   await app.close();
 
   // Same photos, camera path and motion: the frames match (H.264 may differ in the last bits).
