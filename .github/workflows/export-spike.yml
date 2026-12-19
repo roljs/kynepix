@@ -1,0 +1,31 @@
+name: Export spike
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['spikes/export-spike/**', '.github/workflows/export-spike.yml']
+
+jobs:
+  spike:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kynepix/export-spike build
+      # Hosted runners have no GPU, so WebGL uses the software renderer.
+      - run: pnpm --filter @kynepix/export-spike exec electron . --software-gl --out=spike-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: export-spike-${{ matrix.os }}
+          path: spikes/export-spike/spike-out

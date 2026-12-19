@@ -1,0 +1,22 @@
+{
+  "name": "@kynepix/export-spike",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Throwaway spike (tasks 2.1-2.2): can WebCodecs + an MP4 muxer export Kynepix videos fast enough on Windows?",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "vite build && esbuild src/main.ts src/preload.ts --bundle --platform=node --format=cjs --external:electron --outdir=dist --out-extension:.js=.cjs",
+    "spike": "electron ."
+  },
+  "dependencies": {
+    "mediabunny": "^1.66.8",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "vite": "^8.4.4"
+  }
+}
