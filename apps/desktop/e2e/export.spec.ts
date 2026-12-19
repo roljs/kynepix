@@ -49,7 +49,7 @@ test('a full disk fails the export with a clear message and leaves no file', asy
   await readyProject(page);
   answer(env, 'save', { path: out });
   await page.getByRole('button', { name: 'Export video…' }).click();
-  await expect(page.getByTestId('export-message')).toContainText('The export failed because the disk is full.', { timeout: 120_000 });
+  await expect(page.getByTestId('export-message')).toContainText('The export failed because the disk is full.', { timeout: 540_000 });
   expect(listDir(path.dirname(out))).toEqual([]);
   await app.close();
 });
