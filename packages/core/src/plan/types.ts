@@ -43,7 +43,7 @@ export interface SoundLevels {
   ranges: number[][];
 }
 
-/** How the picture reacts to the sound. mix: another way for every move. */
+/** How a photo shown full screen reacts to the sound. mix: another way for every photo. */
 export const REACTION_STYLES = ['lean', 'pop', 'wave', 'dance', 'burst', 'levels', 'mix'] as const;
 export type ReactionStyle = (typeof REACTION_STYLES)[number];
 
@@ -128,6 +128,8 @@ export interface Visit {
   place?: VisitPlace;
   holdStart: number;
   holdEnd: number;
+  /** A title or outro slide, not a photo. */
+  slide?: true;
 }
 
 export interface Box {
@@ -236,8 +238,6 @@ export interface Move {
   motion: MotionEvent;
   /** Whether this move starts on a music beat. */
   onBeat: boolean;
-  /** With music: the move surges with every beat it spans. */
-  surge?: { beats: number; amount: number };
 }
 
 export interface ScenePlan {
@@ -274,7 +274,7 @@ export interface ScenePlan {
   photos: PlacedPhoto[];
   visits: Visit[];
   moves: Move[];
-  /** pulses: every beat the camera answers to, as [seconds, strength 0..1]. */
+  /** pulses: every beat photos react to, as [seconds, strength 0..1]. */
   music: { used: boolean; beatSynced: boolean; pulses?: Array<[number, number]>; reaction?: Reaction; levels?: SoundLevels };
 }
 

@@ -11,6 +11,7 @@ const PATHS = {
   export: 'M12 4v11M7.500 11 12 15.500 16.500 11M5 19.500h14',
   music: 'M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3',
   close: 'M6 6l12 12M18 6 6 18',
+  chevron: 'M6 9l6 6 6-6',
   check: 'M5 12.500 10 17.500 19.500 7',
   collage: 'M4 4h9v7H4zM16 4h4v7h-4zM4 14h5v6H4zM12 14h8v6h-8z',
   mosaic: 'M4 4h7v7H4zM13 6h7v5h-7zM6 13h6v7H6zM14 13h5v5h-5z',

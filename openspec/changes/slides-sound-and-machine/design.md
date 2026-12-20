@@ -17,12 +17,20 @@ System fonts differ between devices, and the app must work offline. Eight fonts 
 ### 3. Fades are one curve, used twice
 One function in the core gives the volume at any time. The preview sets the audio element's volume from it and the export multiplies the samples, so both sound the same. Beats in a faded passage push less, in the same proportion. On iPhones a page cannot set the volume, so there the fade is heard only in the exported video.
 
-### 4. Reactions act on photos in flight, and on the camera in holds
-A reaction changes a photo's place, size and tilt after the template has placed it, scaled by how far the photo is from being held. So the held photo keeps its place and colours in every style, and every template gets every style. While a photo is held, the camera answers: it leans in, and in some styles rocks, always close enough that nothing around the photo shows. Strength 1 is what videos had before; 0 is none; 2 is twice as much.
+### 4. Only the photo full screen reacts
+The first version let photos bounce in flight and the camera surge with the beat. The moves looked nervous. Now a move is the same as without music: the sound decides when it starts, never how it goes. All reactions happen while a photo is full screen. They grow as everything around it fades and are gone when it leaves, so nothing jumps where a move begins.
 
-Infinite Zoom nests photos exactly inside each other, so there only the camera reacts.
+Zooming and dancing move the camera, always close enough that nothing around the photo shows. The others are drawn by a layer over the photo that shows the photo itself, bent, broken up or with bars on it. With nothing to react to, the layer looks exactly like what is under it, so photos keep their own colours and full detail. The core says what happens at any time (how hard the beat pushes, where each ring is, how high each bar stands); the renderer only draws it. A layer also works with every template, including those whose photos are creatures or pieces.
 
-"Sound levels" needs more than beats: the analysis now also stores the loudness of six ranges, twelve times a second. It works for songs without a steady beat too.
+- *Ripples*: each beat starts a ring in the middle, which reaches the corners in about a second, so several run at once.
+- *Sound levels*: bars of frosted glass, with the photo out of focus in them and lit in its liveliest main colour. The photo darkens towards its foot, so they also stand out on a bright one. Low sounds are in the middle and high ones at both ends. The analysis stores the loudness of six ranges, twelve times a second; bars between two ranges blend them.
+
+A song without a steady beat still has moments that stand out, where its lower and middle sounds suddenly get louder. They take the place of beats.
+
+Slides do not react: their text must stay readable.
+
+### 4b. A switch for reacting at all
+When it is off, the planner is not told about the music. That is the simplest way to be sure that the video is the one without a soundtrack. The video can then be longer than the song; the preview goes on by its own clock when the song is over.
 
 ### 5. Mobile: wheels within wheels
 Sources looked at: overbalanced wheels (Bhaskara's curved spokes, Villard de Honnecourt's and Taccola's hinged arms, Leonardo's studies), Anthony Howe's counter-turning wind sculptures, Calder's and Rickey's balanced arms, and orreries. What they share is motion made of several simple rotations at different speeds.

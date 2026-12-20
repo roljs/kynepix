@@ -138,7 +138,9 @@ export const projectSchema = z.strictObject({
   slides: z.strictObject({ opening: slideSchema.optional(), closing: slideSchema.optional() }).optional(),
   /** Seconds the soundtrack fades. */
   musicFade: z.strictObject({ in: z.number().min(0).max(MAX_FADE_SECONDS), out: z.number().min(0).max(MAX_FADE_SECONDS) }).optional(),
-  /** How the picture reacts to the sound. */
+  /** Whether the music sets the pace and photos react to it. Absent: yes. Otherwise it only plays along. */
+  audioReactive: z.boolean().optional(),
+  /** How photos react to the sound. */
   reaction: z.strictObject({ style: z.enum(REACTION_STYLES), strength: z.number().min(0).max(2) }).optional(),
   export: z.strictObject({
     resolution: z.enum(RESOLUTIONS),
@@ -217,6 +219,9 @@ function slideInfo(project: Project, kind: SlideKind): PhotoInfo | undefined {
   return project.slides?.[kind]?.on ? { id: SLIDE_IDS[kind], ...outputSize('1080p', project.aspect) } : undefined;
 }
 
+/** Whether the project's music decides the pace and moves the picture, rather than only playing along. */
+export const musicLeads = (project: Project): boolean => project.music !== undefined && project.audioReactive !== false;
+
 /** Planner inputs for a project. `music` must be the project's current analysis when it has music. */
 export function planInputsFor(project: Project, music: MusicAnalysis | undefined, quality: PlanInputs['quality'] = 'high'): PlanInputs {
   const roll = rollStateOf(project);
@@ -227,7 +232,7 @@ export function planInputsFor(project: Project, music: MusicAnalysis | undefined
     aspect: project.aspect as AspectRatio,
     length: project.length,
     holdSeconds: project.holdSeconds,
-    music,
+    music: musicLeads(project) ? music : undefined,
     musicFade: project.musicFade,
     reaction: project.reaction,
     slides: { opening: slideInfo(project, 'opening'), closing: slideInfo(project, 'closing') },

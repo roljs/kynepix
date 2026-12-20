@@ -117,7 +117,7 @@ Notes on the example:
 - **`flight.pullBack`**: how far the camera rises mid-flight, as a multiple of its hold distance.
 - **`flight.overshoot`**: how far the camera overshoots before settling on arrival (0 = none).
 - **`motion.palette[].weight`**: relative chance of each motion being picked for a move.
-- **`motion.energyResponse`**: strength multiplier from the quietest to the loudest music.
+- **`motion.energyResponse`**: a range of strength multipliers. Every move uses its middle: moves do not depend on how loud the music is.
 - **`timing.minHold`**: if the video is too short to give every photo this long, the user is warned before generating.
 - **`settings[].path`** and **`settings[].options[].set`**: the template fields a setting replaces, by dotted path. A choice can replace several fields, whole sections of the motion palette included, or none (the template as written). The result must itself be a valid template; this is checked for every option and both ends of every slider when the template is loaded.
 

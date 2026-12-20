@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { defaultSlide, MAX_TEXT_SIZE, MIN_TEXT_SIZE, outputSize, SLIDE_FONTS, type AspectRatio, type Project, type Slide, type SlideFont, type SlideKind } from '@kynepix/core';
 import { Slider } from '../components/Slider';
+import { Step } from '../components/Step';
 import { drawSlide, FONTS, loadFonts, SLIDE_KINDS, SLIDE_PARTS, type SlidePart, type TextBox } from '../lib/slides';
 
 interface Props {
@@ -14,13 +15,9 @@ const NAMES: Record<SlideKind, string> = { opening: 'Title slide', closing: 'Out
 const PARTS: Record<SlidePart, string> = { title: 'Title', subtitle: 'Subtitle' };
 
 export function SlidesPanel({ project, locked, onChange }: Props) {
+  const on = SLIDE_KINDS.filter((kind) => project.slides?.[kind]?.on);
   return (
-    <section className="step" aria-label="Title and outro" id="slides">
-      <header className="step-head">
-        <h2 className="eyebrow">
-          <b>03</b> Title and outro
-        </h2>
-      </header>
+    <Step id="slides" name="Title and outro" number="03" title="Title and outro" summary={on.length ? on.map((kind) => NAMES[kind]).join(', ') : 'None'}>
       {SLIDE_KINDS.map((kind) => {
         const slide = project.slides?.[kind];
         return (
@@ -41,7 +38,7 @@ export function SlidesPanel({ project, locked, onChange }: Props) {
           </div>
         );
       })}
-    </section>
+    </Step>
   );
 }
 

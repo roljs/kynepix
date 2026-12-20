@@ -15,10 +15,10 @@ import { layoutPackedPlane } from './layout/packedPlane';
 import { layoutStage } from './layout/stage';
 import { layoutStairs } from './layout/stairs';
 import { placeOnMachine } from './machine';
-import { buildMusicTimeline, MUSIC_MIN_HOLD, pulsesOf } from './musicTiming';
+import { buildMusicTimeline, MUSIC_MIN_HOLD, onsetsOf, pulsesOf } from './musicTiming';
 import { buildVisitOrder } from './order';
 import { resolveParam } from './params';
-import { buildTimeline, checkTiming, energyAt, planDuration, SLIDE_MIN_HOLD, visitCount } from './timing';
+import { buildTimeline, checkTiming, planDuration, SLIDE_MIN_HOLD, visitCount } from './timing';
 import { alongSheet } from './shape';
 import type { Flight, Machine, Move, MotionEvent, PhotoInfo, PlacedPhoto, PlanInputs, PlanResult, Reaction, ScenePlan, Visit } from './types';
 
@@ -143,12 +143,12 @@ export function generatePlan(source: Template, given: PlanInputs, settings?: Set
   const tileIndex = new Map(layout.photos.map((p, i) => [p.photoId, i]));
   const visitList = order.map((photoId, i): Visit => {
     const tile = alongRoute ? i : tileIndex.get(photoId)!;
-    return { photoId, tile, distance: holdDistance(layout.photos[tile]!, aspect, choreo.holdFill), ...timeline.slots[i]! };
+    return { photoId, tile, distance: holdDistance(layout.photos[tile]!, aspect, choreo.holdFill), ...timeline.slots[i]!, ...(photoId === opening?.id || photoId === closing?.id ? { slide: true as const } : {}) };
   });
 
   // A machine runs on through the video, so each visit finds its photo somewhere else.
   let { machine } = layout;
-  if (machine) machine = runMachine(template, machine, layout.photos, visitList, inputs.music);
+  if (machine) machine = runMachine(template, machine, layout.photos, visitList);
   const placeOf = (v: Visit): PlacedPhoto => ({ ...layout.photos[v.tile]!, ...v.place });
   const reaction: Reaction = inputs.reaction ?? { style: 'lean', strength: 1 };
 
@@ -159,10 +159,9 @@ export function generatePlan(source: Template, given: PlanInputs, settings?: Set
     const from = placeOf(prev);
     const to = placeOf(visit);
     const flight = planFlight(template, layout, from, to, infoById, prev.distance, visit.distance, loopsAt(i), rng);
-    const beats = timeline.beats?.[i];
     const overshoot = resolveParam(choreo.flight.overshoot, rng);
-    const motion = pickMotion(template, stream(moveSeed, `motion/${i}`), from.sheet, to.sheet, layout, energyAt(inputs.music, prev.holdEnd));
-    return { index: i, fromPhotoId: prev.photoId, toPhotoId: visit.photoId, start: prev.holdEnd, end: visit.holdStart, overshoot, flight, motion, onBeat: timeline.onBeat[i] ?? false, ...(beats ? { surge: { beats, amount: Math.min(0.9, (0.25 + 0.4 * energyAt(inputs.music, prev.holdEnd)) * reaction.strength) } } : {}) };
+    const motion = pickMotion(template, stream(moveSeed, `motion/${i}`), from.sheet, to.sheet, layout);
+    return { index: i, fromPhotoId: prev.photoId, toPhotoId: visit.photoId, start: prev.holdEnd, end: visit.holdStart, overshoot, flight, motion, onBeat: timeline.onBeat[i] ?? false };
   });
 
   const fragments = template.layout.kind === 'packed-plane' ? template.layout.fragments : undefined;
@@ -200,21 +199,22 @@ export function generatePlan(source: Template, given: PlanInputs, settings?: Set
 function soundOf(music: NonNullable<PlanInputs['music']>, fade: PlanInputs['musicFade'], reaction: Reaction): Partial<ScenePlan['music']> {
   const gain = (t: number) => musicGain(fade, music.duration, t);
   const { levels } = music;
+  // Without a steady beat, whatever stands out in the sound.
+  const pulses = music.beatReliable ? pulsesOf(music) : levels ? onsetsOf(levels) : [];
   return {
     reaction,
-    ...(music.beatReliable ? { pulses: pulsesOf(music).map(([t, s]): [number, number] => [t, s * gain(t)]) } : {}),
+    ...(pulses.length ? { pulses: pulses.map(([t, s]): [number, number] => [t, s * gain(t)]) } : {}),
     // Only where they are used: there are many.
     ...(levels && (reaction.style === 'levels' || reaction.style === 'mix') ? { levels: { rate: levels.rate, ranges: levels.ranges.map((r) => r.map((x, i) => x * gain(i / levels.rate))) } } : {}),
   };
 }
 
-/** Runs the machine during every move, faster when the music is louder, and notes where each visit finds its photo. */
-function runMachine(template: Template, machine: Machine, photos: PlacedPhoto[], visits: Visit[], music: PlanInputs['music']): Machine {
-  const { min, max } = template.motion.energyResponse;
+/** Runs the machine during every move, and notes where each visit finds its photo. */
+function runMachine(template: Template, machine: Machine, photos: PlacedPhoto[], visits: Visit[]): Machine {
   let phase = 0;
   const phases = visits.map((v, i) => {
     const before = visits[i - 1];
-    if (before) phase += (v.holdStart - before.holdEnd) * (min + (max - min) * energyAt(music, before.holdEnd)) * (template.motion.intensity ?? 1);
+    if (before) phase += (v.holdStart - before.holdEnd) * usualEnergy(template) * (template.motion.intensity ?? 1);
     v.place = placeOnMachine(machine, photos, v.tile, phase);
     return phase;
   });
@@ -279,9 +279,11 @@ function planFlight(template: Template, layout: Layout, from: PlacedPhoto, to: P
   return { kind: 'sheet', height: h, roll, tilt, longWay };
 }
 
-function pickMotion(template: Template, rng: ReturnType<typeof stream>, from: [number, number], to: [number, number], layout: Layout, energy: number): MotionEvent {
+/** Moves are equally strong in loud and quiet passages: halfway through the template's range. */
+const usualEnergy = ({ motion: { energyResponse } }: Template) => (energyResponse.min + energyResponse.max) / 2;
+
+function pickMotion(template: Template, rng: ReturnType<typeof stream>, from: [number, number], to: [number, number], layout: Layout): MotionEvent {
   const entry = rng.weighted(template.motion.palette, (e) => e.weight);
-  const { min, max } = template.motion.energyResponse;
   const base = resolveParam(entry.strength, rng);
   const frequency = entry.frequency === undefined ? 3 : resolveParam(entry.frequency, rng);
   const dx = to[0] - from[0];
@@ -292,5 +294,5 @@ function pickMotion(template: Template, rng: ReturnType<typeof stream>, from: [n
     rng.range(-layout.world.height / 2, layout.world.height / 2),
   ];
   const polarity = rng.next() < 0.5 ? 1 : -1;
-  return { kind: entry.kind, strength: base * (min + (max - min) * energy) * (template.motion.intensity ?? 1), frequency, direction: [dx / len, dy / len], origin, polarity };
+  return { kind: entry.kind, strength: base * usualEnergy(template) * (template.motion.intensity ?? 1), frequency, direction: [dx / len, dy / len], origin, polarity };
 }

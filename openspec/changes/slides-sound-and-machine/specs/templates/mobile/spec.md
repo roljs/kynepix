@@ -11,7 +11,7 @@
 ## ADDED Requirements
 
 ### Requirement: A machine of turning wheels
-Mobile SHALL hang the photos from a tree: a turning trunk, branches that rock, and on each branch a wheel with smaller parts that turn at other speeds and in other directions. Photos SHALL hang upright from the wheels and follow paths made of several rotations. Neighbouring wheels SHALL turn in opposite directions. The machine SHALL run during every camera move, faster with louder music, and SHALL be at rest during every hold.
+Mobile SHALL hang the photos from a tree: a turning trunk, branches that rock, and on each branch a wheel with smaller parts that turn at other speeds and in other directions. Photos SHALL hang upright from the wheels and follow paths made of several rotations. Neighbouring wheels SHALL turn in opposite directions. The machine SHALL run during every camera move, at a speed that does not depend on the music, and SHALL be at rest during every hold.
 
 #### Scenario: Photo comes to rest
 - **WHEN** the camera reaches a photo

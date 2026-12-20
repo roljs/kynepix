@@ -7,7 +7,7 @@ import type { WorldSimulator } from '@kynepix/core';
 import type { KynepixRenderer } from './KynepixRenderer';
 
 export interface PreviewOptions {
-  /** The music, if any. Its playback position drives the preview. */
+  /** The music, if any. Its playback position drives the preview, as long as it lasts. */
   audio?: HTMLMediaElement;
   /** The music's volume at time t, 0..1. */
   volume?: (t: number) => number;
@@ -30,6 +30,8 @@ export class PreviewPlayer {
   private wanted: number | undefined;
   private drawing: Promise<void> | undefined;
   private disposed = false;
+  /** Whether the music keeps the time: until it ends, if the video is longer. */
+  private onMusic = false;
   private frame = 0;
   private readonly now: () => number;
   /** Frames drawn and frames skipped because the previous one was still rendering. */
@@ -57,24 +59,21 @@ export class PreviewPlayer {
   get time(): number {
     if (!this.playing) return this.pausedAt;
     const audio = this.options.audio;
-    // The element's length can differ slightly from the plan's: the end of the music is the end of the video.
-    if (audio?.ended) return this.duration;
-    const t = audio ? audio.currentTime : this.clockOrigin + (this.now() - this.wallStart) / 1000;
-    return Math.min(this.duration, t);
+    if (this.onMusic && audio?.ended) {
+      // The element's length can differ slightly from the plan's: the end of the music is the end of the video.
+      if (audio.duration > this.duration - 0.25) return this.duration;
+      this.onMusic = false;
+      this.clockOrigin = Math.max(this.clockOrigin, audio.duration);
+      this.wallStart = this.now();
+    }
+    return Math.min(this.duration, this.onMusic ? audio!.currentTime : this.clockOrigin + (this.now() - this.wallStart) / 1000);
   }
 
   async play(): Promise<void> {
     if (this.playing || this.disposed) return;
     if (this.pausedAt >= this.duration) this.pausedAt = 0;
     this.playing = true;
-    this.clockOrigin = this.pausedAt;
-    this.wallStart = this.now();
-    const audio = this.options.audio;
-    if (audio) {
-      audio.currentTime = this.pausedAt;
-      this.setVolume(this.pausedAt);
-      await audio.play();
-    }
+    await this.startClock(this.pausedAt);
     this.schedule();
   }
 
@@ -90,10 +89,22 @@ export class PreviewPlayer {
   async seek(t: number): Promise<void> {
     const target = Math.min(this.duration, Math.max(0, t));
     this.pausedAt = target;
-    this.clockOrigin = target;
-    this.wallStart = this.now();
-    if (this.options.audio) this.options.audio.currentTime = target;
+    if (this.playing) void this.startClock(target).catch(() => undefined);
+    else if (this.options.audio) this.options.audio.currentTime = target;
     await this.drawAt(target);
+  }
+
+  /** Plays the music from time t, or only counts the time if the music is over by then. */
+  private async startClock(t: number): Promise<void> {
+    const audio = this.options.audio;
+    this.clockOrigin = t;
+    this.wallStart = this.now();
+    this.onMusic = audio !== undefined && !(t >= audio.duration);
+    if (!audio) return;
+    if (!this.onMusic) return audio.pause();
+    audio.currentTime = t;
+    this.setVolume(t);
+    if (audio.paused || audio.ended) await audio.play();
   }
 
   async restart(): Promise<void> {

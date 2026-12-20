@@ -8,7 +8,7 @@ describe('preview player', () => {
     const frames: Array<() => void> = [];
     vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
-    const audio = { currentTime: 0, ended: false, play: async () => undefined, pause: () => undefined };
+    const audio = { currentTime: 0, duration: 10, ended: false, play: async () => undefined, pause: () => undefined };
     const onEnded = vi.fn();
     const player = new PreviewPlayer({ render: async () => undefined } as unknown as KynepixRenderer, { plan: { duration: 10.000001 }, stateAt: () => ({}) } as unknown as WorldSimulator, {
       audio: audio as unknown as HTMLMediaElement,
@@ -20,6 +20,32 @@ describe('preview player', () => {
     frames.pop()!();
     expect(onEnded).toHaveBeenCalledOnce();
     expect(player.isPlaying).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('goes on by its own clock when the music ends before the video', async () => {
+    const frames: Array<() => void> = [];
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    let now = 0;
+    const audio = { currentTime: 0, duration: 4, ended: false, play: async () => undefined, pause: () => undefined };
+    const onEnded = vi.fn();
+    const player = new PreviewPlayer({ render: async () => undefined } as unknown as KynepixRenderer, { plan: { duration: 10 }, stateAt: () => ({}) } as unknown as WorldSimulator, {
+      audio: audio as unknown as HTMLMediaElement,
+      onEnded,
+      now: () => now,
+    });
+    await player.play();
+    audio.currentTime = 3;
+    now = 3500; // the music keeps the time while it plays
+    expect(player.time).toBe(3);
+    audio.ended = true;
+    expect(player.time).toBe(4);
+    now = 5500;
+    expect(player.time).toBe(6);
+    now = 9500;
+    frames.pop()!();
+    expect(onEnded).toHaveBeenCalledOnce();
     vi.unstubAllGlobals();
   });
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PhotoOrder, Project, ProjectPhoto } from '@kynepix/core';
 import { fileName, generationBlocker, MAX_PHOTOS, MIN_PHOTOS } from '../importRules';
 import { Icon } from '../components/icons';
+import { Step } from '../components/Step';
 import { bridge } from '../lib/bridge';
 import type { PhotoEntry } from './Editor';
 
@@ -28,17 +29,14 @@ export function PhotosPanel({ project, photos, messages, missing, busy, locked, 
   const [tapped, setTapped] = useState<string | null>(null);
   const undated = project.photoOrder === 'date-taken' && !busy ? project.photos.filter((p) => p.takenAt === undefined && photos.get(p.id)?.status === 'ready').length : 0;
   const blocker = generationBlocker(project.photos.length);
+  const count = (
+    <span className="count" data-testid="photo-count">
+      {project.photos.length} photos
+    </span>
+  );
   const cannotAdd = locked || !!busy || project.photos.length >= MAX_PHOTOS;
   return (
-    <section className="step" aria-label="Photos" id="photos">
-      <header className="step-head">
-        <h2 className="eyebrow">
-          <b>01</b> Your photos
-        </h2>
-        <span className="count" data-testid="photo-count">
-          {project.photos.length} photos
-        </span>
-      </header>
+    <Step id="photos" name="Photos" number="01" title="Your photos" aside={count} summary={count}>
       <div className="add-row">
         <button className="add" disabled={cannotAdd} onClick={() => void onAddFiles()}>
           <Icon name="plus" /> Add photos…
@@ -139,6 +137,6 @@ export function PhotosPanel({ project, photos, messages, missing, busy, locked, 
           })}
         </ul>
       )}
-    </section>
+    </Step>
   );
 }

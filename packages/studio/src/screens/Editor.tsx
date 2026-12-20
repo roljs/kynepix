@@ -1,9 +1,10 @@
 // The studio: an open project on one screen (specs/studio-interface).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cachedAnalysis, generatePlan, planInputsFor, SLIDE_IDS, type Project, type ProjectPhoto, type SlideKind } from '@kynepix/core';
+import { cachedAnalysis, generatePlan, musicLeads, planInputsFor, SLIDE_IDS, type Project, type ProjectPhoto, type SlideKind } from '@kynepix/core';
 import type { PhotoImage } from '@kynepix/renderer-three';
 import { fileName, generationBlocker, isAudioPath, planAdditions } from '../importRules';
 import { Shell } from '../components/Shell';
+import { goToStep } from '../components/Step';
 import { bridge, messageOf, QUALITY } from '../lib/bridge';
 import { analyse, decodeMusic, MusicDecodeError, type LoadedMusic } from '../lib/music';
 import { decodePhoto, PhotoDecodeError, projectThumbnail, type DecodedPhoto } from '../lib/photos';
@@ -237,8 +238,9 @@ export function Editor({ initial, onClose, onNew }: Props) {
   const analysis = project.music ? cachedAnalysis(project) : undefined;
   const blocker = generationBlocker(project.photos.length);
   const settings = template && project.templateSettings?.[template.id];
+  const leads = musicLeads(project);
   const planResult = useMemo(() => {
-    if (!template || blocker || (project.music && !analysis)) return undefined;
+    if (!template || blocker || (leads && !analysis)) return undefined;
     return generatePlan(template, planInputsFor(project, analysis, QUALITY), settings);
     // The plan depends only on these parts of the project.
   }, [
@@ -255,7 +257,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
     project.pinnedFirst,
     project.pinnedLast,
     project.allowShortHolds,
-    project.music,
+    leads,
     project.musicFade,
     project.reaction,
     project.slides?.opening?.on,
@@ -327,13 +329,13 @@ export function Editor({ initial, onClose, onNew }: Props) {
           onShow={setShowing}
           update={update}
           planResult={planResult}
-          blocker={blocker ?? (!template ? 'Choose a template.' : project.music && !analysis ? 'Analysing the music…' : null)}
+          blocker={blocker ?? (!template ? 'Choose a template.' : leads && !analysis ? 'Analysing the music…' : null)}
           exportBlocker={exportBlocker}
           onExporting={setExporting}
           images={images}
           peek={peek}
           music={music.status === 'ready' ? music.loaded : undefined}
-          onGoTo={(section) => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' })}
+          onGoTo={goToStep}
         />
         <aside className="card steps" aria-label="Make your video">
           <PhotosPanel
@@ -392,6 +394,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
             onRelinkMusic={() => void relink()}
             onHold={(holdSeconds) => change((p) => ({ ...p, holdSeconds, allowShortHolds: false }))}
             onFade={(musicFade) => change((p) => ({ ...p, musicFade }))}
+            onReactive={(audioReactive) => change((p) => ({ ...p, audioReactive, allowShortHolds: false }))}
             onReaction={(reaction) => change((p) => ({ ...p, reaction }))}
             onLength={(length) => change((p) => ({ ...p, length }))}
           />

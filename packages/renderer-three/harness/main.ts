@@ -72,6 +72,8 @@ interface InitOptions {
   length?: number;
   template?: keyof typeof TEMPLATES;
   settings?: SettingValues;
+  /** Real pictures, by address, used in turn instead of numbered cards. */
+  pictures?: string[];
   /** With music: how photos react to it. */
   reaction?: Reaction;
   /** Plain grey photos instead of numbered cards. */
@@ -128,8 +130,10 @@ async function init(opts: InitOptions = {}) {
   const v = validateTemplate(TEMPLATES[opts.template ?? 'collage-plane']);
   if (!v.ok) throw new Error('invalid template');
   const n = opts.photos ?? 12;
+  const pictures = opts.pictures && (await Promise.all(opts.pictures.map(async (url) => createImageBitmap(await (await fetch(url)).blob()))));
+  const shapes = pictures?.map((b) => [b.width, b.height] as const) ?? SHAPES;
   const photos = Array.from({ length: n }, (_, i) => {
-    const [w, h] = SHAPES[i % SHAPES.length]!;
+    const [w, h] = shapes[i % shapes.length]!;
     return { id: `p${i + 1}`, width: w, height: h };
   });
   let music;
@@ -158,6 +162,7 @@ async function init(opts: InitOptions = {}) {
     throw err;
   }
   images = new Map<string, PhotoImage>(photos.map((p, i) => [p.id, opts.blank ? greyCard(p.width, p.height) : card(i, p.width, p.height)]));
+  if (pictures) images = new Map(photos.map((p, i) => [p.id, pictures[i % pictures.length]!]));
   renderer.setPlan(plan, images);
   player?.dispose();
   const frames: number[] = [];

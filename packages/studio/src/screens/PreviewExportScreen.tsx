@@ -6,6 +6,7 @@ import {
   RESOLUTIONS,
   WorldSimulator,
   musicGain,
+  musicLeads,
   outputSize,
   rerollMove,
   rerollVideo,
@@ -168,7 +169,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
     });
     const p: PreviewPlayer = new PreviewPlayer(renderer, new WorldSimulator(shownPlan), {
       audio: audioRef.current && shownMusic ? audioRef.current : undefined,
-      volume: (t) => musicGain(fadeRef.current, shownPlan.duration, t),
+      volume: (t) => musicGain(fadeRef.current, Math.min(shownPlan.duration, shownMusic?.buffer.duration ?? Infinity), t),
       beforeFrame: (t) => featured.prepare(t),
       onFrame: setTime,
       onEnded: () => {
@@ -324,7 +325,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
   /** Shortens the time on each photo to what fits, or accepts holds below the minimum. */
   const shortenHolds = (w: NonNullable<typeof warning>) =>
     update((p) => {
-      if (p.music || p.holdSeconds === undefined) return { ...p, allowShortHolds: true };
+      if (musicLeads(p) || p.holdSeconds === undefined) return { ...p, allowShortHolds: true };
       const fits = Math.floor((p.holdSeconds - (w.needed - w.available) / p.photos.length) * 2) / 2;
       return fits >= MIN_HOLD_SECONDS ? { ...p, holdSeconds: fits } : { ...p, holdSeconds: MIN_HOLD_SECONDS, allowShortHolds: true };
     });
@@ -413,8 +414,8 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
       {warning && (
         <div className="message warn" role="alert" data-testid="timing-warning">
           <p>
-            {project.music ? 'The song is too short for all photos' : 'The video is too short for all photos'}: they need at least {Math.ceil(warning.needed)} seconds in total
-            {project.holdSeconds !== undefined && !project.music ? ` at ${project.holdSeconds} s each` : ''}, and there are {Math.floor(warning.available)}.
+            {musicLeads(project) ? 'The song is too short for all photos' : 'The video is too short for all photos'}: they need at least {Math.ceil(warning.needed)} seconds in total
+            {project.holdSeconds !== undefined && !musicLeads(project) ? ` at ${project.holdSeconds} s each` : ''}, and there are {Math.floor(warning.available)}.
           </p>
           <div className="toolbar">
             {warning.options.includes('shorter-holds') && <button onClick={() => shortenHolds(warning)}>Show photos for less time</button>}

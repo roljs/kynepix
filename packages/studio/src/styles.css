@@ -252,7 +252,15 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
 .steps { overflow: auto; min-height: 0; }
 .step { display: flex; flex-direction: column; gap: 11px; padding: 16px; }
 .step + .step { border-top: 1px solid var(--line); }
-.step-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.step-content { display: flex; flex-direction: column; gap: 11px; }
+.step-content[hidden] { display: none; }
+.step-head h2 { margin: 0; }
+button.step-toggle { gap: 8px; margin: -8px -10px; padding: 8px 10px; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+button.step-toggle:hover { background: var(--panel-2); color: var(--text); }
+.step-toggle .icon { transition: transform 0.15s; }
+.step-toggle[aria-expanded='false'] .icon { transform: rotate(-90deg); }
+.step-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .count { font-size: 13px; font-weight: 600; }
 .add-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .add-row button { flex: 1 1 130px; white-space: nowrap; padding: 10px; }

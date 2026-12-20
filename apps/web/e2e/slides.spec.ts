@@ -132,7 +132,7 @@ test('slides and fades are in the exported video', async ({ page }) => {
   await expect(page.getByTestId('music-pace')).toContainText('5 photos in 0:24');
   await page.getByLabel('Fade in, in seconds').fill('4');
   await page.getByLabel('Fade out, in seconds').fill('6');
-  await page.getByLabel('How photos react to the sound').selectOption({ label: 'Photos pop' });
+  await page.getByLabel('How photos react to the sound').selectOption({ label: 'Swells in the middle' });
   await page.getByRole('slider', { name: 'Strength of the reaction' }).fill('1.5');
   await shot(page, 'sound');
 
@@ -196,4 +196,79 @@ test('every slide font loads from the app itself, accented letters included', as
   });
   expect(failed).toEqual({ count: 28, failed: [] });
   expect(refused).toEqual([]);
+});
+
+// Scenarios: Reaction turned off, Turned off and on again, Song shorter than the video, Song longer than the video
+test('music can only play along, also when it is shorter than the video', async ({ page }) => {
+  const env = makeEnv();
+  await project(page, 5);
+  const time = page.getByTestId('time');
+  await expect(time).toHaveText(/ \/ 1:00$/);
+  await choose(page, 'Add music…', clickTrack(path.join(env.files, 'short.wav'), 18));
+  await expect(time).toHaveText(/ \/ 0:18$/, { timeout: 60_000 });
+  const style = page.getByLabel('How photos react to the sound');
+  await style.selectOption({ label: 'Ripples spread' });
+
+  const reacts = page.getByRole('checkbox', { name: /React to the sound/ });
+  await expect(reacts).toBeChecked();
+  await reacts.uncheck();
+  await expect(time).toHaveText(/ \/ 1:00$/);
+  await expect(style).toHaveCount(0);
+  await expect(page.getByTestId('music-pace')).toHaveCount(0);
+  await expect(page.getByLabel('Fade out, in seconds')).toBeVisible();
+  await expect(page.getByTestId('song-length')).toHaveText('The song ends at 0:18; the rest of the video is silent.');
+  await shot(page, 'plays-along');
+
+  // The preview goes on when the song is over, from there and from a place after it.
+  const seconds = async () => Number((await time.textContent())!.split(' / ')[0]!.split(':')[1]);
+  const silent = () => page.evaluate(() => document.querySelector('audio')!.paused || document.querySelector('audio')!.ended);
+  await page.getByLabel('Timeline').fill('16.5');
+  await page.getByRole('button', { name: 'Play' }).click();
+  expect(await silent()).toBe(false);
+  await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThanOrEqual(20);
+  expect(await silent()).toBe(true);
+  await page.getByLabel('Timeline').fill('30');
+  await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThanOrEqual(32);
+  await page.getByLabel('Timeline').fill('5');
+  await expect.poll(silent).toBe(false);
+  await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThanOrEqual(7);
+  expect(await seconds()).toBeLessThan(16);
+  await page.getByRole('button', { name: 'Pause' }).click();
+
+  await page.getByLabel('Video length in seconds').fill('15');
+  await page.getByLabel('Time on each photo in seconds').fill('1');
+  await expect(page.getByTestId('song-length')).toHaveText('Plays along until the video ends at 0:15.');
+
+  await reacts.check();
+  await expect(time).toHaveText(/ \/ 0:18$/);
+  await expect(style).toHaveValue('wave');
+});
+
+// Scenarios: Close a section, Led to a closed section
+test('sections close, say what is chosen, and stay closed', async ({ page }) => {
+  await project(page, 5);
+  const section = (name: string) => page.getByRole('region', { name, exact: true });
+  const heading = (name: string) => section(name).getByRole('button', { expanded: true }).first();
+  for (const name of ['Photos', 'Template', 'Title and outro', 'Pace and music']) await heading(name).click();
+  await expect(section('Photos')).toHaveText(/Your photos\s+5 photos$/i, { useInnerText: true });
+  await expect(section('Template')).toHaveText(/Template\s+Collage Plane$/i, { useInnerText: true });
+  await expect(section('Title and outro')).toHaveText(/None$/, { useInnerText: true });
+  await expect(page.getByRole('button', { name: 'Add photos…' })).toHaveCount(0);
+  await shot(page, 'closed');
+
+  // By keyboard, and remembered.
+  const template = section('Template').getByRole('button', { name: /Template/ });
+  await template.press('Enter');
+  await expect(page.getByRole('button', { name: /^Flock/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: /^Open / }).click();
+  await expect(template).toHaveAttribute('aria-expanded', 'true');
+  await expect(section('Photos').getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+
+  // A warning leads to the photos.
+  await section('Pace and music').getByRole('button', { name: /Pace and music/ }).click();
+  await page.getByLabel('Time on each photo in seconds').fill('10');
+  await page.getByLabel('Video length in seconds').fill('15');
+  await page.getByRole('button', { name: 'Remove some photos' }).click();
+  await expect(page.getByRole('button', { name: 'Add photos…' })).toBeVisible();
 });

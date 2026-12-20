@@ -60,15 +60,9 @@ export function moveEasing(overshoot: number): (u: number) => number {
   };
 }
 
-/** Where the surge is within a beat: the push comes just after it. */
-const SURGE_LAG = 0.6;
-
-/** How far a move has got at time t, 0..1. With music it surges with every beat. */
+/** How far a move has got at time t, 0..1. */
 export function phaseOf(move: Move, t: number): number {
-  const u = Math.min(1, Math.max(0, (t - move.start) / (move.end - move.start)));
-  if (!move.surge) return u;
-  const w = 2 * Math.PI * move.surge.beats;
-  return u + (move.surge.amount / w) * (Math.sin(w * u - SURGE_LAG) + Math.sin(SURGE_LAG));
+  return Math.min(1, Math.max(0, (t - move.start) / (move.end - move.start)));
 }
 
 /** smoothstep between two edges. */

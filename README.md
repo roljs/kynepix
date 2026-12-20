@@ -1,6 +1,6 @@
 # Kynepix
 
-Kynepix turns your photos into videos. Your photos are laid out in a 3D world, and a camera flies between them while the world bends, ripples and tilts. If you add music, it sets the pace: the camera moves on the beat, cuts quickly in loud passages and lingers in quiet ones. Everything runs on your own device: no account, no cloud, and your photos never leave the device.
+Kynepix turns your photos into videos. Your photos are laid out in a 3D world, and a camera flies between them while the world bends, ripples and tilts. If you add music, it can set the pace, with quick cuts in loud passages and longer looks in quiet ones, and make your photos move with the sound. Everything runs on your own device: no account, no cloud, and your photos never leave the device.
 
 It runs as a desktop app on Windows and Mac, and as a web app in the browser, also on phones. It has eight templates: **Collage Plane**, **Kinetic Mosaic**, **Assembly Point**, **Mobile**, **Endless Stairs**, **Infinite Zoom**, **Flock** and **Shapeshifter**.
 
@@ -8,12 +8,12 @@ It runs as a desktop app on Windows and Mac, and as a web app in the browser, al
 
 1. **New project.** Projects are saved automatically on this computer.
 2. **Photos.** Add 5 to 100 photos (JPEG, PNG or HEIC) one by one or a whole folder. Your original files are never changed. Show them shuffled, by date taken or by date modified (photos that don't say when they were taken use their modified date), and pin a photo to come first or last.
-3. **Template, pace and music.** Select a template to see it play with placeholder pictures, and change its settings: the shape of the collage, how high the camera flies, how strongly things move, and so on. Add, if you like, an MP3, M4A/AAC or WAV track: the video then lasts as long as the song, and the music decides how long each photo is shown and when the camera moves. Without music, you set how long each photo stays full screen (1 to 10 s), and the video is as long as your photos need, or the length you choose (15 s to 10 min).
+3. **Template, pace and music.** Select a template to see it play with placeholder pictures, and change its settings: the shape of the collage, how high the camera flies, how strongly things move, and so on. Add, if you like, an MP3, M4A/AAC or WAV track: the video then lasts as long as the song, and the music decides how long each photo is shown and when the camera sets off. Turn off **React to the sound** if the song should only play along. Then, as without music, you set how long each photo stays full screen (1 to 10 s), and the video is as long as your photos need, or the length you choose (15 s to 10 min).
 4. **Preview & Export.** Play the preview, re-roll the whole video or a single camera move (with undo), then choose the aspect ratio (16:9, 9:16, 1:1), resolution (720p to 4K) and frame rate (24 to 60 fps) and export an MP4. Presets this computer cannot encode are shown as unavailable; slow ones show an estimated export time.
 
 You can also add a **title slide** and an **outro slide**: text on a coloured background, shown as the first and last photo. Choose the font, colours and sizes, and drag the texts into place.
 
-With music, set how long it fades in and out, and choose **how photos react to the sound**: the camera leans in, or photos pop, ripple, dance, jump apart, or rise and fall like sound levels. A slider sets how strongly, from not at all to twice as much. (On an iPhone or iPad the preview does not play the fades; the exported video has them.)
+With music, set how long it fades in and out, and choose **how photos react to the sound** while they are shown full screen: they zoom in, swell, ripple from the middle to the edges, dance, break into tiles, or carry sound levels in their own colours. A slider sets how strongly, from not at all to twice as much. The flights between photos stay smooth. (On an iPhone or iPad the preview does not play the fades; the exported video has them.)
 
 In the **web app** the steps are the same. The browser keeps a copy of your photos, music and projects in its own storage on the device, so you can come back to them, also without a connection. Clearing the browser's data for the site removes them. Videos are saved to a file you choose, downloaded, or shared from a phone. On a phone, use the browser's "Add to Home Screen" to open Kynepix like any other app, and keep it on screen while it exports.
 

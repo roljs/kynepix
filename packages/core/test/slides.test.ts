@@ -1,8 +1,8 @@
 // specs/title-slides and specs/music-sync: slides, fades and reactions.
 import { describe, expect, it } from 'vitest';
-import { analyzeMusic, createProject, defaultSlide, musicGain, parseProject, planInputsFor, SLIDE_IDS } from '../src/index';
+import { analyzeMusic, createProject, defaultSlide, musicGain, musicLeads, parseProject, planInputsFor, reactionStyles, SLIDE_IDS, type Project } from '../src/index';
 import { generatePlan } from '../src/plan/planner';
-import { REACTION_STYLES, type MusicTiming, type PlanInputs, type ReactionStyle } from '../src/plan/types';
+import { REACTION_STYLES, type MusicTiming, type PlanInputs } from '../src/plan/types';
 import { WorldSimulator } from '../src/sim/world';
 import { byId, size, sub, templates } from './fixtures/builtin';
 import { photos } from './fixtures/photos';
@@ -76,26 +76,81 @@ describe('soundtrack fades', () => {
 });
 
 describe('reactions to the sound', () => {
-  const styles = REACTION_STYLES.filter((s) => s !== 'lean');
-  const moved = (id: string, style: ReactionStyle, strength: number, music = song) => {
-    const [a, b] = [make(id, { music, reaction: { style, strength } }), make(id, { music, reaction: { style, strength: 0 } })];
-    expect(a.visits).toEqual(b.visits);
-    const [p, q] = [new WorldSimulator({ ...a, moves: b.moves }), new WorldSimulator(b)];
-    let most = 0;
-    for (const m of a.moves.slice(0, 6))
-      for (let t = m.start; t < m.end; t += 0.05) {
-        const [x, y] = [p.stateAt(t), q.stateAt(t)];
-        x.tiles.forEach((tile, i) => (most = Math.max(most, size(sub(tile.center, y.tiles[i]!.center)) + size(sub(tile.up, y.tiles[i]!.up)) + Math.abs(tile.scale - y.tiles[i]!.scale))));
-      }
-    return most;
-  };
+  const styles = REACTION_STYLES.filter((s) => s !== 'mix');
+  const still = { ...song, beatReliable: false, beats: [] };
 
-  it.each(styles)('%s: photos move, twice as strongly at twice the strength', (style) => {
-    for (const id of ['collage-plane', 'mobile', 'flock', 'shapeshifter', 'endless-stairs']) {
-      const normal = moved(id, style, 1);
-      expect(normal, id).toBeGreaterThan(0.15);
-      expect(moved(id, style, 2), id).toBeGreaterThan(normal * 1.5);
+  // Scenario: Smooth transitions
+  it.each(REACTION_STYLES)('%s: moves between photos are the same as with no reaction', (style) => {
+    for (const { id } of templates) {
+      const [a, b] = [make(id, { music: song, reaction: { style, strength: 2 } }), make(id, { music: song, reaction: { style, strength: 0 } })];
+      const [p, q] = [new WorldSimulator(a), new WorldSimulator(b)];
+      for (const m of a.moves.slice(0, 3))
+        for (let t = m.start; t <= m.end; t += 0.17) {
+          const s = p.stateAt(t);
+          expect(s.reaction).toBeUndefined();
+          expect(JSON.stringify(s) === JSON.stringify(q.stateAt(t)), `${id} at ${t}`).toBe(true);
+        }
     }
+  });
+
+  // Scenario: Loudness of a transition
+  it('moves are as strong and as long in quiet passages as in loud ones', () => {
+    for (const id of ['collage-plane', 'mobile', 'flock']) {
+      const quiet = make(id, { music: { ...song, energy: song.energy.map(() => 0.8) } });
+      const loud = make(id, { music: { ...song, energy: song.energy.map((_, i) => (i < 300 ? 0.8 : 0.1)) } });
+      const n = Math.min(quiet.moves.length, loud.moves.length);
+      expect(quiet.moves.slice(0, n).map((m) => m.motion.kind === loud.moves[m.index]!.motion.kind && m.motion.strength === loud.moves[m.index]!.motion.strength)).toEqual(Array(n).fill(true));
+    }
+  });
+
+  it.each(styles)('%s: the photo full screen reacts, and comes to rest before it leaves', (style) => {
+    const p = make('collage-plane', { music: song, reaction: { style, strength: 1 } });
+    const sim = new WorldSimulator(p);
+    for (const v of p.visits.slice(1, 5)) {
+      const during = Array.from({ length: 60 }, (_, i) => sim.stateAt(v.holdStart + ((v.holdEnd - v.holdStart) * (i + 0.5)) / 60).reaction!);
+      expect(during.every((r) => r.style === style)).toBe(true);
+      expect(Math.max(...during.map((r) => r.amount))).toBe(1);
+      expect(Math.max(...during.map((r) => r.push))).toBeGreaterThan(0.2);
+      for (const t of [v.holdStart + 0.002, v.holdEnd - 0.002]) expect(sim.stateAt(t).reaction?.amount ?? 0).toBeLessThan(0.01);
+    }
+  });
+
+  // Scenario: Ripples
+  it('every beat sends a ripple from the middle to the edges', () => {
+    const p = make('collage-plane', { music: song, reaction: { style: 'wave', strength: 1 } });
+    const sim = new WorldSimulator(p);
+    const v = p.visits.find((x) => x.holdEnd - x.holdStart > 1.5)!;
+    const beat = p.music.pulses!.find(([t]) => t > v.holdStart + 0.2)![0];
+    const ring = (dt: number) => sim.stateAt(beat + dt).reaction!.ripples[0]!;
+    expect(ring(0.02).radius).toBeLessThan(0.05);
+    expect(ring(0.4).radius).toBeGreaterThan(ring(0.2).radius + 0.1);
+    expect(ring(0.1).height).toBeGreaterThan(0.3);
+  });
+
+  // Scenario: Sound levels
+  it('the levels follow the sound, bass in the middle', () => {
+    const levels = { rate: 12.5, ranges: Array.from({ length: 6 }, (_, r) => Array.from({ length: 750 }, () => (r === 0 ? 1 : 0))) };
+    const p = make('collage-plane', { music: { ...song, levels }, reaction: { style: 'levels', strength: 1 } });
+    const v = p.visits[2]!;
+    const { bars } = new WorldSimulator(p).stateAt((v.holdStart + v.holdEnd) / 2).reaction!;
+    expect(bars[bars.length / 2]).toBeGreaterThan(0.6);
+    expect(bars[0]).toBe(0);
+    expect(bars[bars.length - 1]).toBe(0);
+  });
+
+  it('with "mix" every photo reacts another way than the one before', () => {
+    const p = make('collage-plane', { music: song, reaction: { style: 'mix', strength: 1 } });
+    const seen = reactionStyles(p);
+    expect(new Set(seen).size).toBeGreaterThan(3);
+    seen.slice(1).forEach((s, i) => expect(s).not.toBe(seen[i]));
+  });
+
+  // Scenario: Slides stay readable
+  it('slides do not react', () => {
+    const slides = { opening: { id: 'open', width: 1920, height: 1080 } };
+    const p = make('collage-plane', { music: song, slides, reaction: { style: 'wave', strength: 2 } });
+    expect(new WorldSimulator(p).stateAt(1).reaction).toBeUndefined();
+    expect(reactionStyles(p).slice(1).every((s) => s === 'wave')).toBe(true);
   });
 
   it.each(REACTION_STYLES)('%s: a held photo stays in place and still fills the frame', (style) => {
@@ -110,20 +165,36 @@ describe('reactions to the sound', () => {
           const near = size(sub(s.camera.position, s.camera.target)) / v.distance;
           // Never further away than where the photo fills the frame, even when the camera rocks.
           expect(near).toBeLessThanOrEqual(1 - Math.sin((Math.abs(s.camera.roll) * Math.PI) / 180) * 1.7 + 1e-6);
-          expect(near).toBeGreaterThan(0.95);
+          expect(near).toBeGreaterThan(0.88);
         }
     }
   });
 
   // Scenario: Song without a steady beat
-  it('sound levels work without a beat', () => {
-    expect(moved('collage-plane', 'levels', 1, { ...song, beatReliable: false, beats: [] })).toBeGreaterThan(0.15);
+  it('without a steady beat, photos react to whatever stands out', () => {
+    const levels = { rate: 12.5, ranges: Array.from({ length: 6 }, () => Array.from({ length: 750 }, (_, i) => (i % 31 < 4 ? 0.9 : 0.1))) };
+    const p = make('collage-plane', { music: { ...still, levels }, reaction: { style: 'wave', strength: 1 } });
+    expect(p.music.pulses!.length).toBeGreaterThan(20);
+    for (const [t] of p.music.pulses!) expect(Math.abs(((t * 12.5 + 15) % 31) - 15)).toBeLessThanOrEqual(1.01);
   });
 
   // Scenario: No reaction
   it('at strength 0 nothing pushes, and moves still start on beats', () => {
     const p = make('collage-plane', { music: song, reaction: { style: 'pop', strength: 0 } });
-    expect(p.moves.every((m) => m.onBeat && !m.surge?.amount)).toBe(true);
+    expect(p.moves.every((m) => m.onBeat)).toBe(true);
+    expect(new WorldSimulator(p).stateAt(1).reaction).toBeUndefined();
+  });
+
+  // Scenario: Music only plays along
+  it('when the project is not to react, the plan is the one without music', () => {
+    const project: Project = { ...createProject({ id: 'p', name: 'P', now: 0, seed: 3, appVersion: '1' }), holdSeconds: 4 };
+    const music = { path: 'a.mp3', fingerprint: { size: 1, modifiedMs: 1 } } as Project['music'];
+    expect(musicLeads(project)).toBe(false);
+    expect(musicLeads({ ...project, music })).toBe(true);
+    expect(musicLeads({ ...project, music, audioReactive: false })).toBe(false);
+    const analysis = { ...song, version: 3, tempo: 120, confidence: 1 } as never;
+    expect(planInputsFor({ ...project, music, audioReactive: false }, analysis)).toEqual(planInputsFor(project, undefined));
+    expect(planInputsFor({ ...project, music }, analysis).music).toBe(analysis);
   });
 });
 

@@ -7,9 +7,6 @@ import type { Box, Machine, MachineWheel, ScenePlan, Vec3 } from '../plan/types'
 import { phaseOf, smoothstep } from './camera';
 import type { TileState } from './tiles';
 
-/** Changes a tile after it was placed; `free` is 0 for a held photo. */
-export type TileReaction = (tile: TileState, index: number, free: number) => TileState;
-
 const SPOKE_PARTS = 4;
 const THREAD = 0.016;
 
@@ -37,7 +34,7 @@ const ball = (center: Vec3, size: number, color: string): Box => ({ center, righ
 /** A ring facing the viewer. */
 const ring = (center: Vec3, radius: number, color: string): Box => ({ center, right: [1, 0, 0], up: [0, 1, 0], size: [radius, radius, radius], shade: 1, shape: 'ring', color });
 
-export function machineAt(plan: ScenePlan, machine: Machine, phase: number, flat: ReadonlyMap<number, number>, react?: TileReaction): { tiles: TileState[]; boxes: Box[] } {
+export function machineAt(plan: ScenePlan, machine: Machine, phase: number, flat: ReadonlyMap<number, number>): { tiles: TileState[]; boxes: Box[] } {
   const tiles: TileState[] = new Array(plan.photos.length);
   const boxes = [...plan.boxes, ...orrery(plan, machine, phase), ...trunk(machine, phase)];
   for (const wheel of machine.wheels) {
@@ -53,14 +50,13 @@ export function machineAt(plan: ScenePlan, machine: Machine, phase: number, flat
       const [c, s] = [Math.cos(lean), Math.sin(lean)];
       const drop = dropOf(photo);
       const up: Vec3 = [-s, c, 0];
-      let tile: TileState = {
+      const tile: TileState = {
         center: [hook[0] + s * drop, hook[1] - c * drop, hook[2] + (machine.front - hook[2]) * held],
         right: [c * Math.cos(yaw), s * Math.cos(yaw), -Math.sin(yaw)],
         up,
         scale: 1,
         visible: true,
       };
-      if (react) tile = react(tile, index, free);
       tiles[index] = tile;
       const half = (photo.height / 2) * tile.scale;
       const top: Vec3 = [tile.center[0] + tile.up[0] * half, tile.center[1] + tile.up[1] * half, tile.center[2] + tile.up[2] * half];

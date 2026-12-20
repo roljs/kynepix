@@ -49,7 +49,7 @@ export async function runExport(r: ExportRequest): Promise<string> {
       height,
       frameRate: r.project.export.frameRate,
       audio: r.music,
-      volume: (t) => musicGain(r.project.musicFade, r.plan.duration, t),
+      volume: (t) => musicGain(r.project.musicFade, Math.min(r.plan.duration, r.music?.duration ?? Infinity), t),
       target: new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 }),
       signal: r.signal,
       beforeFrame: (t) => featured.prepare(t),

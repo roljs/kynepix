@@ -1,7 +1,8 @@
 // Pace and music: time on each photo, video length, soundtrack.
-import { DEFAULT_HOLD_SECONDS, isSlideId, MAX_FADE_SECONDS, MAX_HOLD_SECONDS, MIN_HOLD_SECONDS, REACTION_STYLES, type MusicAnalysis, type MusicFade, type Project, type Reaction, type ReactionStyle, type ScenePlan } from '@kynepix/core';
+import { DEFAULT_HOLD_SECONDS, isSlideId, MAX_FADE_SECONDS, MAX_HOLD_SECONDS, MIN_HOLD_SECONDS, musicLeads, REACTION_STYLES, type MusicAnalysis, type MusicFade, type Project, type Reaction, type ReactionStyle, type ScenePlan } from '@kynepix/core';
 import { Icon } from '../components/icons';
 import { Slider } from '../components/Slider';
+import { Step } from '../components/Step';
 import { bridge } from '../lib/bridge';
 import { formatTime } from '../lib/format';
 import type { MusicState } from './Editor';
@@ -17,6 +18,8 @@ interface Props {
   onRemoveMusic: () => void;
   onRelinkMusic: () => void;
   onFade: (fade: MusicFade) => void;
+  /** Whether the music sets the pace and photos react to it. */
+  onReactive: (on: boolean) => void;
   onReaction: (reaction: Reaction) => void;
   onHold: (seconds: number) => void;
   /** undefined: as long as the photos need. */
@@ -24,37 +27,34 @@ interface Props {
 }
 
 const REACTIONS: Record<ReactionStyle, string> = {
-  lean: 'The camera leans in',
-  pop: 'Photos pop',
+  lean: 'Zooms in',
+  pop: 'Swells in the middle',
   wave: 'Ripples spread',
-  dance: 'Photos dance',
-  burst: 'Photos jump apart',
+  dance: 'Dances',
+  burst: 'Breaks into tiles',
   levels: 'Sound levels',
-  mix: 'Different every time',
+  mix: 'Different for every photo',
 };
 
 const seconds = (s: number) => (s === 0 ? 'Off' : `${s} s`);
 
-export function PacePanel({ project, music, musicMessage, analysis, plan, locked, onAddMusic, onRemoveMusic, onRelinkMusic, onFade, onReaction, onHold, onLength }: Props) {
+export function PacePanel({ project, music, musicMessage, analysis, plan, locked, onAddMusic, onRemoveMusic, onRelinkMusic, onFade, onReactive, onReaction, onHold, onLength }: Props) {
   const hold = project.holdSeconds ?? DEFAULT_HOLD_SECONDS;
   const planDuration = plan?.duration;
+  const leads = musicLeads(project);
+  const songLength = music.status === 'ready' ? music.loaded.buffer.duration : undefined;
   const visits = plan?.visits.filter((v) => !isSlideId(v.photoId)) ?? [];
   const holds = visits.map((v) => v.holdEnd - v.holdStart);
   const fade = project.musicFade ?? { in: 0, out: 0 };
   const reaction = project.reaction ?? { style: 'lean', strength: 1 };
   const length = project.length ?? Math.round(planDuration ?? 60);
   return (
-    <section className="step" aria-label="Pace and music" id="pace">
-      <header className="step-head">
-        <h2 className="eyebrow">
-          <b>04</b> Pace and music
-        </h2>
-      </header>
-      {project.music ? (
+    <Step id="pace" name="Pace and music" number="04" title="Pace and music" summary={'name' in music ? music.name : 'No music'}>
+      {leads ? (
         <div className="paced" data-testid="music-pace">
           <strong>The music sets the pace</strong>
           <span>
-            Quick cuts in loud passages, longer looks in quiet ones{analysis?.beatReliable ? ', and every move starts on a beat' : ''}.
+            Quick cuts in loud passages, longer looks in quiet ones{analysis?.beatReliable ? '. The camera sets off on a beat and flies smoothly' : ''}.
             {plan && ` ${new Set(visits.map((v) => v.photoId)).size} photos in ${formatTime(plan.duration)}, ${Math.min(...holds).toFixed(1)} to ${Math.max(...holds).toFixed(1)} s each.`}
           </span>
         </div>
@@ -98,7 +98,7 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
             {music.status === 'none' && (
               <>
                 <strong>No music.</strong>
-                <span>Add a track and it sets the pace: the camera moves on its beat.</span>
+                <span>Add a track. It can set the pace and move your photos, or just play along.</span>
               </>
             )}
             {music.status === 'loading' && <span>Reading {music.name}…</span>}
@@ -111,14 +111,24 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
                   {music.name} · {formatTime(music.loaded.buffer.duration)}
                   {analysis?.beatReliable ? ` · ${Math.round(analysis.tempo)} BPM` : ''}
                 </strong>
-                {planDuration !== undefined && <span>The video follows the song: {formatTime(planDuration)}.</span>}
+                {planDuration !== undefined && songLength !== undefined && (
+                  <span data-testid="song-length">
+                    {leads
+                      ? `The video follows the song: ${formatTime(planDuration)}.`
+                      : songLength > planDuration + 0.5
+                        ? `Plays along until the video ends at ${formatTime(planDuration)}.`
+                        : songLength < planDuration - 0.5
+                          ? `The song ends at ${formatTime(songLength)}; the rest of the video is silent.`
+                          : 'Plays along.'}
+                  </span>
+                )}
               </>
             )}
           </div>
         </div>
-        {music.status === 'ready' && analysis && !analysis.beatReliable && (
+        {leads && music.status === 'ready' && analysis && !analysis.beatReliable && (
           <p className="message warn" data-testid="beat-unavailable">
-            Beat sync isn’t available for this track: Kynepix couldn’t find a steady beat, so camera moves follow the template’s own timing and the music’s energy.
+            Beat sync isn’t available for this track: Kynepix couldn’t find a steady beat, so the camera sets off at the template’s own times, and photos react to whatever stands out in the sound.
           </p>
         )}
         {musicMessage && (
@@ -144,34 +154,42 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
       </div>
       {project.music && (
         <div className="sound" role="group" aria-label="Sound">
+          <label className="switch">
+            <input type="checkbox" checked={leads} disabled={locked} onChange={(e) => onReactive(e.target.checked)} />
+            <span>
+              <strong>React to the sound</strong>
+              <span className="hint">{leads ? 'The song sets the pace, and full-screen photos move with it' : 'The song only plays along'}</span>
+            </span>
+          </label>
+          {leads && (
+            <>
+              <label className="field">
+                <span>Each photo</span>
+                <select aria-label="How photos react to the sound" value={reaction.style} disabled={locked} onChange={(e) => onReaction({ ...reaction, style: e.target.value as ReactionStyle })}>
+                  {REACTION_STYLES.map((s) => (
+                    <option key={s} value={s}>
+                      {REACTIONS[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Slider
+                label="Strength of the reaction"
+                output={reaction.strength === 0 ? 'None' : `${Math.round(reaction.strength * 100)}%`}
+                ends={['None', 'Wild']}
+                min={0}
+                max={2}
+                step={0.1}
+                value={reaction.strength}
+                disabled={locked}
+                onChange={(strength) => onReaction({ ...reaction, strength })}
+              />
+            </>
+          )}
           <Slider label="Fade in" name="Fade in, in seconds" output={seconds(fade.in)} min={0} max={MAX_FADE_SECONDS} step={0.5} value={fade.in} disabled={locked} onChange={(x) => onFade({ ...fade, in: x })} />
           <Slider label="Fade out" name="Fade out, in seconds" output={seconds(fade.out)} min={0} max={MAX_FADE_SECONDS} step={0.5} value={fade.out} disabled={locked} onChange={(x) => onFade({ ...fade, out: x })} />
-          <label className="field">
-            <span>On the beat</span>
-            <select aria-label="How photos react to the sound" value={reaction.style} disabled={locked} onChange={(e) => onReaction({ ...reaction, style: e.target.value as ReactionStyle })}>
-              {REACTION_STYLES.map((s) => (
-                <option key={s} value={s}>
-                  {REACTIONS[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {analysis && !analysis.beatReliable && reaction.style !== 'levels' && reaction.style !== 'mix' && (
-            <p className="hint">This song has no steady beat to react to. “{REACTIONS.levels}” follows its sound instead.</p>
-          )}
-          <Slider
-            label="Strength of the reaction"
-            output={reaction.strength === 0 ? 'None' : `${Math.round(reaction.strength * 100)}%`}
-            ends={['None', 'Wild']}
-            min={0}
-            max={2}
-            step={0.1}
-            value={reaction.strength}
-            disabled={locked}
-            onChange={(strength) => onReaction({ ...reaction, strength })}
-          />
         </div>
       )}
-    </section>
+    </Step>
   );
 }

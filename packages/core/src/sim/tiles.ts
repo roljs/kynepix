@@ -3,7 +3,7 @@
 import type { Box, Move, PlacedPhoto, ScenePlan, Vec3 } from '../plan/types';
 import { curlOf, phaseOf, smoothstep, type Curl } from './camera';
 import { flockAt } from './flock';
-import { machineAt, machinePhase, type TileReaction } from './machine';
+import { machineAt, machinePhase } from './machine';
 import { swapPieces, type PieceState } from './pieces';
 
 export interface TileState {
@@ -52,17 +52,10 @@ export class TileSimulator {
     this.rest = { tiles, boxes: plan.boxes };
   }
 
-  /** flat: how much each photo has opened up, by tile. react: how photos react to the sound. */
-  stateAt(t: number, flat: ReadonlyMap<number, number>, react?: TileReaction): TilesState {
+  /** flat: how much each photo has opened up, by tile. */
+  stateAt(t: number, flat: ReadonlyMap<number, number>): TilesState {
     const { plan } = this;
-    // What hangs from the machine is tied to the photos where they are, so it reacts with them.
-    if (plan.machine) return machineAt(plan, plan.machine, machinePhase(plan, plan.machine, t), flat, react);
-    const at = this.placed(t, flat);
-    return react ? { ...at, tiles: at.tiles.map((x, i) => react(x, i, 1 - (flat.get(i) ?? 0))) } : at;
-  }
-
-  private placed(t: number, flat: ReadonlyMap<number, number>): TilesState {
-    const { plan } = this;
+    if (plan.machine) return machineAt(plan, plan.machine, machinePhase(plan, plan.machine, t), flat);
     const move = plan.moves.find((m) => t > m.start && t < m.end);
     if (plan.flock) {
       // In a hold the flock flies as at the nearer end of the move next to it.

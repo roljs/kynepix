@@ -1,14 +1,11 @@
 // Video duration and the hold/move timeline (specs/scene-planning, specs/music-sync).
 import type { Rng } from '../random/pcg';
 import type { Template } from '../template/schema';
-import { paramMax, paramMidpoint, paramMin, resolveParam } from './params';
+import { paramMidpoint, paramMin, resolveParam } from './params';
 import type { MusicTiming, TimingWarning } from './types';
 
 export const MIN_LENGTH = 15;
 export const MAX_LENGTH = 600;
-
-/** How much of a move's duration the music's energy decides; the rest is the seed's choice. */
-const ENERGY_SHARE = 0.7;
 
 /** Shortest time a slide is shown, in seconds: long enough to read two lines. */
 export const SLIDE_MIN_HOLD = 2.5;
@@ -63,8 +60,6 @@ export interface Timeline {
   slots: Slot[];
   /** Whether each move starts on a beat. */
   onBeat: boolean[];
-  /** With music: how many beats each move spans, if it also ends on one. */
-  beats?: Array<number | undefined>;
 }
 
 /**
@@ -88,7 +83,6 @@ export function buildTimeline(
   const holdFloor = shortest(minHold);
   const floors = weights.map((_, i) => shortest(Math.max(minHold, (i === 0 ? options.firstHold : i === visits - 1 ? options.lastHold : 0) ?? 0)));
   const floorSum = floors.reduce((s, f) => s + f, 0);
-  if (options.music && options.music.energy.length > 0) moves = followEnergy(template, moves, weights, duration, options.music);
   if (options.pace) moves = moves.map((m, i) => m * (options.pace![i] ?? 1));
   const movesTotal = moves.reduce((s, m) => s + m, 0);
   const room = duration - floorSum;
@@ -123,24 +117,6 @@ export function buildTimeline(
     slots.push({ holdStart, holdEnd });
   }
   return { slots, onBeat };
-}
-
-/**
- * Makes moves faster in loud passages and slower in quiet ones, within the
- * template's range of move durations (specs/music-sync: Intensity follows energy).
- */
-function followEnergy(template: Template, moves: number[], weights: number[], duration: number, music: MusicTiming): number[] {
-  const slowest = paramMax(template.timing.move);
-  const fastest = paramMin(template.timing.move);
-  // Roughly when each move happens: holds and moves at their sampled lengths, scaled to the video.
-  const total = moves.reduce((s, m) => s + m, 0) + weights.reduce((s, w) => s + w, 0);
-  let t = 0;
-  return moves.map((m, i) => {
-    t += weights[i]!;
-    const energy = energyAt(music, (t / total) * duration);
-    t += m;
-    return m + ENERGY_SHARE * (slowest - (slowest - fastest) * energy - m);
-  });
 }
 
 /** Index of the first beat >= t. */

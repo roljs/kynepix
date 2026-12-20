@@ -1,9 +1,9 @@
 // The world state at any time: what the renderer draws (design Decision 2).
 import { aspectValue } from '../plan/camera';
-import type { Box, ReactionStyle, ScenePlan } from '../plan/types';
+import type { Box, ScenePlan } from '../plan/types';
 import { mix, type Frame } from '../plan/shape';
 import { CameraTrack, phaseOf, smoothstep, type CameraPose } from './camera';
-import { reactCamera, reactTile, reactionStyles } from './reaction';
+import { heldReaction, reactCamera, reactionStyles, type HeldReaction, type HeldStyle } from './reaction';
 import { heightAt, movesSurface, SurfaceSimulator, type SurfaceState } from './surface';
 import { TileSimulator, type TileState } from './tiles';
 
@@ -31,6 +31,8 @@ export interface WorldState {
   flat: Array<{ tile: number; amount: number }>;
   /** Solid parts of the scene. */
   boxes: Box[];
+  /** With music: what the sound does to the photo in focus. */
+  reaction?: HeldReaction;
 }
 
 /** Longest time, in seconds, in which everything around a photo fades out after arriving, and in again before leaving. */
@@ -64,8 +66,8 @@ export class WorldSimulator {
   private readonly camera: CameraTrack;
   private readonly surface: SurfaceSimulator;
   private readonly tiles: TileSimulator;
-  /** How the picture reacts to the sound around each move. */
-  private readonly styles: ReactionStyle[];
+  /** How each visit's photo reacts to the sound. */
+  private readonly styles: Array<HeldStyle | undefined>;
 
   constructor(readonly plan: ScenePlan) {
     this.camera = new CameraTrack(plan);
@@ -83,11 +85,12 @@ export class WorldSimulator {
     const { pose, light } = this.camera.stateAt(t, surfaceMoving ? (x, y) => heightAt(surface, x, y) : undefined);
     const focus = focusAt(plan, t);
     const u = move ? phaseOf(move, t) : 0;
+    const visit = this.visitAt(t);
+    // Only a photo shown full screen reacts: moves are as smooth as without music.
+    const reaction = move ? undefined : heldReaction(plan, this.styles[visit], focus.tile, focus.amount, t);
     let camera = pose;
-    const style = this.styles[move?.index ?? this.nearestMove(t)] ?? 'lean';
-    const strength = plan.music.reaction?.strength ?? 0;
-    if (strength > 0) {
-      const { lean, roll } = reactCamera(plan, style, t, Math.sin(Math.PI * u) ** 2, aspectValue(plan.aspect));
+    if (reaction) {
+      const { lean, roll } = reactCamera(plan, reaction, t, aspectValue(plan.aspect));
       camera = { ...pose, position: mix(pose.position, pose.target, lean), roll: pose.roll + roll };
     }
     let flat = [{ tile: focus.tile, amount: 1 }];
@@ -100,21 +103,15 @@ export class WorldSimulator {
     }
     const open = new Map<number, number>();
     for (const f of flat) open.set(f.tile, Math.max(open.get(f.tile) ?? 0, f.amount));
-    const { tiles, boxes } = this.tiles.stateAt(
-      t,
-      open,
-      // Nested photos must stay exactly inside each other.
-      strength > 0 && style !== 'lean' && plan.world.kind !== 'nested' ? (tile, i, free) => reactTile(plan, style, t, tile, i, pose.target, free * strength) : undefined,
-    );
-    return { t, camera, light, surface, surfaceMoving, focus, tiles, flat, boxes };
+    const { tiles, boxes } = this.tiles.stateAt(t, open);
+    return { t, camera, light, surface, surfaceMoving, focus, tiles, flat, boxes, ...(reaction ? { reaction } : {}) };
   }
 
-  /** In a hold: the move just made while it begins, and the one to come while it ends. */
-  private nearestMove(t: number): number {
-    const { moves, visits } = this.plan;
+  /** The latest visit that has begun. */
+  private visitAt(t: number): number {
+    const { visits } = this.plan;
     let i = 0;
-    while (i < visits.length - 1 && visits[i + 1]!.holdStart <= t) i++;
-    const v = visits[i]!;
-    return Math.min(moves.length - 1, Math.max(0, i > 0 && t < (v.holdStart + v.holdEnd) / 2 ? i - 1 : i));
+    while (i < visits.length - 1 && visits[i + 1]!.holdStart <= t + 1e-9) i++;
+    return i;
   }
 }

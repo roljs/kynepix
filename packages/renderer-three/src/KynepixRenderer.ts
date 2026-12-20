@@ -7,6 +7,7 @@
 import { bendPoint, creatureMesh, creaturePoint, heightAt, mainColors, parseColor, piecesOf, tintScheme, type Box, type Flock, type Piece, type PlacedPhoto, type PieceState, type Rgb, type ScenePlan, type TileState, type Vec3, type WorldState } from '@kynepix/core';
 import { abs, attribute, float, length, mix, sin, smoothstep, texture as textureNode, uniform, uv } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { HeldEffect, isDrawn } from './HeldEffect';
 
 export type GraphicsBackend = 'webgpu' | 'webgl2';
 
@@ -211,6 +212,8 @@ export class KynepixRenderer {
   private plan?: ScenePlan;
   private meshScale: number;
   private frameHeight = 1;
+  /** What the sound does to the photo shown full screen. */
+  private readonly effect = new HeldEffect(WHITE);
 
   private constructor(renderer: THREE.WebGPURenderer, options: RendererOptions) {
     this.renderer = renderer;
@@ -219,7 +222,7 @@ export class KynepixRenderer {
     this.scene.background = new THREE.Color(BACKGROUND);
     this.scene.add(new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY));
     this.sun = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
-    this.scene.add(this.sun, this.sun.target);
+    this.scene.add(this.sun, this.sun.target, this.effect.mesh);
     this.setSize(options.width, options.height);
   }
 
@@ -424,6 +427,7 @@ export class KynepixRenderer {
       tile.mesh.matrixWorldNeedsUpdate = true;
     });
     this.poseBoxes(state.boxes, 1 - focus.amount);
+    this.poseEffect(state);
 
     const c = state.camera;
     const { right, up, normal } = state.light;
@@ -444,6 +448,17 @@ export class KynepixRenderer {
     this.camera.up.set(...c.up);
     this.camera.lookAt(...c.target);
     this.camera.rotateZ((c.roll * Math.PI) / 180);
+  }
+
+  /** Lets the sound change the held photo. */
+  private poseEffect({ reaction, focus, tiles }: WorldState) {
+    const tile = this.tiles[focus.tile];
+    if (!reaction || !isDrawn(reaction.style) || !tile?.look.hasImage) return this.effect.hide();
+    const map = tile.look.map.value as THREE.Texture;
+    this.effect.show(reaction, tile.photo, map, reaction.style === 'levels' ? mainColorsOf(map.image as PhotoImage) : [], focus.amount);
+    const at = tiles[focus.tile]!;
+    setMatrix(this.effect.mesh.matrix, at.center, at.right, at.up, [at.scale * tile.photo.width, at.scale * tile.photo.height, 1]);
+    this.effect.mesh.matrixWorldNeedsUpdate = true;
   }
 
   /** Draws the solid parts of the scene: a staircase's steps, a machine's wheels. One set of copies for each kind of part. */
@@ -527,6 +542,7 @@ export class KynepixRenderer {
   }
 
   private clearTiles() {
+    this.effect.hide();
     const old = this.tiles;
     this.tiles = [];
     for (const t of old) {
@@ -541,6 +557,7 @@ export class KynepixRenderer {
 
   dispose() {
     this.clearTiles();
+    this.effect.dispose();
     for (const t of this.textures.values()) t.dispose();
     this.textures.clear();
     this.renderer.dispose();

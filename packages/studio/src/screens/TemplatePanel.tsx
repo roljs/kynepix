@@ -2,6 +2,7 @@ import { settingValue, templateAvailability, type Project, type SettingValues, t
 import { generationBlocker } from '../importRules';
 import { Icon, type IconName } from '../components/icons';
 import { Slider } from '../components/Slider';
+import { Step } from '../components/Step';
 import { catalog } from '../lib/templates';
 
 interface Props {
@@ -16,13 +17,7 @@ const ICONS: Record<string, IconName> = { 'collage-plane': 'collage', 'kinetic-m
 
 export function TemplatePanel({ project, locked, onSelect, onSettings }: Props) {
   return (
-    <section className="step" aria-label="Template">
-      <header className="step-head">
-        <h2 className="eyebrow">
-          <b>02</b> Template
-        </h2>
-        <span className="hint">Select to preview</span>
-      </header>
+    <Step id="template" name="Template" number="02" title="Template" aside={<span className="hint">Select to preview</span>} summary={catalog.templates.find((t) => t.id === project.templateId)?.name}>
       <ul className="template-list" aria-label="Templates">
         {catalog.templates.map((t) => {
           // With too few photos for any video, a template can still be chosen and previewed.
@@ -50,7 +45,7 @@ export function TemplatePanel({ project, locked, onSelect, onSettings }: Props) 
           );
         })}
       </ul>
-    </section>
+    </Step>
   );
 }
 

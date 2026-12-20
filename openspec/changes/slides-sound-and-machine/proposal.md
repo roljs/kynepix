@@ -6,7 +6,10 @@ Four things the owner asked for on 19 December 2026: videos need an opening and 
 
 - Title and outro slides: text on a coloured background, shown as the first and the last photo of the video.
 - The soundtrack fades in and out over times the user chooses.
-- The user chooses how photos react to the sound, from seven ways, and how strongly. Until now only the camera leaned in on the beat, at a fixed strength.
+- The user chooses whether the video reacts to the sound at all. If not, the soundtrack plays along to the video that would be made without it.
+- The user chooses how photos react to the sound, from seven ways, and how strongly. Only the photo shown full screen reacts. Ripples run from its middle to its edges, and sound levels stand on it.
+- Transitions between photos no longer surge with the beat or get stronger and faster with louder music: they are smooth.
+- The sections of the panel beside the preview can be closed.
 - **BREAKING** for videos already made with it: Mobile becomes a large kinetic machine. Photos hang from a tree of turning wheels, after overbalanced "perpetual motion" wheels, double Ferris wheels and Calder's mobiles.
 
 ## Capabilities
@@ -17,13 +20,14 @@ Four things the owner asked for on 19 December 2026: videos need an opening and 
 
 ### Modified Capabilities
 
-- `music-sync`: fades, and the choice and strength of the reaction to the sound.
-- `scene-planning`: how slides are placed in a video.
-- `studio-interface`: where all this is set.
+- `music-sync`: fades; whether, how and how strongly photos react to the sound; smooth transitions.
+- `scene-planning`: how slides are placed in a video; when the music decides its length.
+- `studio-interface`: where all this is set, and sections that close.
 - `templates/mobile`: the new structure and its settings.
+- `templates/collage-plane`: bending no longer follows the music.
 
 ## Impact
 
 - Core: planner (slides, places that differ per visit), analysis (loudness of six ranges from bass to treble; tracks are analysed once more), simulator (machine, reactions), project format (optional fields only; older projects open unchanged).
-- Renderer: rods, balls and rings in colours besides grey boxes; fades in preview and export.
+- Renderer: rods, balls and rings in colours besides grey boxes; a layer that lets the held photo ripple, swell, break up or carry sound levels; fades in preview and export.
 - Studio: a slides panel, and sound controls next to the music. Eight open-source fonts come with the app, so text looks the same on every device and nothing is downloaded.
