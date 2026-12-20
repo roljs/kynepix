@@ -61,6 +61,27 @@ describe('preview player', () => {
     vi.unstubAllGlobals();
   });
 
+  it('ends on the last frame, also when drawing is slow', async () => {
+    const frames: Array<() => void> = [];
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    let now = 0;
+    const shown: number[] = [];
+    const player = new PreviewPlayer(
+      { render: () => new Promise<void>((r) => setTimeout(r, 5)) } as unknown as KynepixRenderer,
+      { plan: { duration: 10 }, stateAt: () => ({}) } as unknown as WorldSimulator,
+      { now: () => now, onFrame: (t) => shown.push(t) },
+    );
+    await player.play();
+    now = 8500;
+    frames.pop()!();
+    now = 10_100; // over, while the frame for 8.5 s is still being drawn
+    frames.pop()!();
+    expect(player.isPlaying).toBe(false);
+    await vi.waitFor(() => expect(shown).toEqual([8.5, 10]));
+    vi.unstubAllGlobals();
+  });
+
   it('draws one frame at a time while the timeline is dragged, ending on the last position', async () => {
     const drawn: number[] = [];
     let busy = false;

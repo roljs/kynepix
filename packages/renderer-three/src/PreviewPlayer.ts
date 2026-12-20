@@ -144,6 +144,8 @@ export class PreviewPlayer {
     this.pause();
     this.pausedAt = this.duration;
     this.options.onEnded?.();
+    // A slow device may have drawn its latest frame well before the end. Not when it was started again.
+    if (!this.playing && this.pausedAt === this.duration) void this.drawAt(this.duration);
   }
 
   async restart(): Promise<void> {
