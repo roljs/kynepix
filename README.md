@@ -45,6 +45,13 @@ pnpm --filter @kynepix/web preview
 
 `apps/web/dist` holds the web app as static files. Any web server can host them, in any folder, as long as the address starts with `https://`; nothing runs on the server.
 
+It is online at https://kynepix.web.app (Firebase Hosting, project `kynepix`). To publish a new version, with the Firebase CLI signed in:
+
+```bash
+pnpm build
+cd apps/web && firebase deploy --only hosting
+```
+
 Checks, as CI runs them on Windows and Linux:
 
 ```bash
