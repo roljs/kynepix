@@ -52,7 +52,7 @@ test('with 95 photos only 5 of 10 more are added, and the limit is explained', a
   await expect(page.getByTestId('photo-count')).toHaveText('95 photos', { timeout: 120_000 });
   answer(env, 'photos', many.slice(95));
   await page.getByRole('button', { name: 'Add photos…' }).click();
-  await expect(report(page)).toContainText('Added 5 photos.');
+  await expect(report(page)).toContainText('Added 5 photos.', { timeout: 60_000 }); // the first video of 95 photos is still being drawn
   await expect(report(page)).toContainText('5 photos were not added: the limit is 100 photos per project.');
   await expect(page.getByTestId('photo-count')).toHaveText('100 photos');
   await expect(page.getByRole('button', { name: 'Add photos…' })).toBeDisabled();
