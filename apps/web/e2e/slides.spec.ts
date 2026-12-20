@@ -114,6 +114,17 @@ test('a long title stays inside the frame', async ({ page }) => {
   await shot(page, 'outro');
 });
 
+// Scenario: Played right after a slide was edited
+test('the video goes on playing when the picture of an edited slide is ready', async ({ page }) => {
+  await project(page, 5);
+  const panel = page.getByRole('group', { name: 'Title slide' });
+  await panel.getByRole('checkbox').check();
+  await panel.getByLabel('Background').fill('#204080');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.getByTestId('time')).toHaveText(/^0:0[3-9] \/ /, { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+});
+
 // Scenarios: Both slides, Fade out, Music added, Photos pop
 test('slides and fades are in the exported video', async ({ page }) => {
   await page.addInitScript(() => {

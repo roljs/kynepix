@@ -22,6 +22,17 @@ In full screen, playing, the timeline and the time SHALL stay available. They an
 - **WHEN** the preview is full screen and the user presses the space bar
 - **THEN** the video pauses, and goes on when they press it again
 
+### Requirement: Uninterrupted preview
+The preview SHALL go on playing when the picture of an edited slide becomes ready. When it ends, it SHALL show the video's last frame, also on a device that cannot draw at full speed.
+
+#### Scenario: Played right after a slide was edited
+- **WHEN** the user changes the title slide and immediately presses Play
+- **THEN** the video plays on, with the changed slide
+
+#### Scenario: End on a slow device
+- **WHEN** the video ends while a slow device is still drawing an earlier frame
+- **THEN** the preview shows the last frame and the full time
+
 ## MODIFIED Requirements
 
 ### Requirement: Faithful photo colours

@@ -162,7 +162,11 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
 
   // A new plan (or new photos) gives a new preview, at the same time if possible.
   const shownBefore = useRef(showing);
+  /** Set when a player that was playing had to be replaced. */
+  const interrupted = useRef<{ plan: typeof shownPlan; at: number } | undefined>(undefined);
   useEffect(() => {
+    const before = interrupted.current;
+    interrupted.current = undefined;
     if (!renderer || !shownPlan || !shownImages) return;
     const changedView = shownBefore.current !== showing;
     shownBefore.current = showing;
@@ -206,6 +210,20 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
     });
     setPlayer(p);
     let left = false;
+    const leave = () => {
+      left = true;
+      if (p.isPlaying) interrupted.current = { plan: shownPlan, at: p.time };
+      p.dispose();
+      featured.dispose();
+      setPlaying(false);
+    };
+    if (before && before.plan === shownPlan) {
+      // The same video with a new picture, such as a slide just edited: it goes on playing.
+      setPlaying(true);
+      void p.seek(before.at);
+      void p.play().catch(() => undefined);
+      return leave;
+    }
     const there = showing === 'video' && peeking.current ? timeOf(peeking.current, shownPlan.duration) : undefined;
     void p.seek(there ?? (changedView ? 0 : Math.min(time, shownPlan.duration))).then(() => {
       // Template previews play by themselves, unless the user prefers less motion.
@@ -213,12 +231,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
       setPlaying(true);
       void p.play();
     });
-    return () => {
-      left = true;
-      p.dispose();
-      featured.dispose();
-      setPlaying(false);
-    };
+    return leave;
     // `time` is read once to keep the position; it must not recreate the player.
   }, [renderer, shownPlan, shownImages, shownMusic, showing]);
 
