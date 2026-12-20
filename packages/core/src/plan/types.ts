@@ -1,7 +1,7 @@
 // The scene plan: a complete, engine-independent description of a video
 // (specs/scene-planning). Plain serialisable data; no engine types.
 import type { MusicFade } from '../music/fade';
-import type { CreatureKind, MotionKind, QualityTierName, ShapeKind, SwapStyle } from '../template/schema';
+import type { CloudLayout, CreatureKind, MotionKind, QualityTierName, ShapeKind, SwapStyle } from '../template/schema';
 
 export type Vec3 = [number, number, number];
 
@@ -229,7 +229,9 @@ export type Flight =
       /** The inner photo starts as small as one pixel of the outer one: its size then, and the outer photo's size in pixels. */
       pixel?: { scale: number; columns: number; rows: number } }
   /** In front of a photo that turns into the next one piece by piece. */
-  | { kind: 'swap'; style: SwapStyle; /** Direction the change travels in. */ direction: [number, number]; /** Distance midway, as a multiple of the hold distance. */ pullBack: number; /** Degrees the camera swings to the side and up. */ orbit: [number, number]; roll: number; seed: number };
+  | { kind: 'swap'; style: SwapStyle; /** Direction the change travels in. */ direction: [number, number]; /** Distance midway, as a multiple of the hold distance. */ pullBack: number; /** Degrees the camera swings to the side and up. */ orbit: [number, number]; roll: number; seed: number }
+  /** In front of a photo that comes apart into particles, which drift and settle as the next one. */
+  | { kind: 'cloud'; /** As for a swap. */ pullBack: number; orbit: [number, number]; roll: number; /** The way the wind blows (unit vector). */ wind: Vec3; /** Which way round the vortex turns, and how its axis leans. */ turn: 1 | -1; axis: Vec3; seed: number };
 
 export interface Move {
   index: number;
@@ -272,6 +274,8 @@ export interface ScenePlan {
   /** Set when photos turn into each other: the pieces of every photo. */
   pieces?: { columns: number; rows: number };
   flock?: Flock;
+  /** Set when photos turn into each other as clouds of particles: what they are like and the forces on them. */
+  cloud?: Omit<CloudLayout, 'kind' | 'orbit'>;
   /** Solid parts of the scene: steps of a staircase. */
   boxes: Box[];
   /** The machine the photos hang from. */

@@ -88,6 +88,38 @@ test('projects can be renamed, duplicated and deleted; deleting keeps the photos
   await app.close();
 });
 
+test('projects deleted one right after the other stay gone, even if the list of the first arrives last', async () => {
+  const { app, page } = await launch(env);
+  await newProjectWithPhotos(page, env, TWELVE.slice(0, 5));
+  await page.getByRole('button', { name: 'My projects' }).click();
+  await page.locator('.project-card').getByRole('button', { name: 'Duplicate' }).click();
+  await expect(page.locator('.project-card')).toHaveCount(2);
+  // The next list is read at once but answered late.
+  await app.evaluate(({ ipcMain }) => {
+    type Handler = (...a: unknown[]) => Promise<unknown>;
+    const list = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers.get('projects:list')!;
+    let first = true;
+    ipcMain.removeHandler('projects:list');
+    ipcMain.handle('projects:list', async (...a) => {
+      const late = first;
+      first = false;
+      const answer = await list(...a);
+      if (late) await new Promise((r) => setTimeout(r, 2000));
+      return answer;
+    });
+  });
+  const ids = await page.locator('.project-card').evaluateAll((cards) => cards.map((c) => c.getAttribute('data-project-id')!));
+  for (const id of ids) {
+    const card = page.locator(`[data-project-id="${id}"]`);
+    await card.getByRole('button', { name: 'Delete' }).click();
+    await card.getByRole('button', { name: 'Delete project' }).click();
+  }
+  await expect(page.locator('.project-card')).toHaveCount(0);
+  await page.waitForTimeout(2500); // by then the late list has arrived
+  await expect(page.locator('.project-card')).toHaveCount(0);
+  await app.close();
+});
+
 // Scenario: Photo folder moved
 test('photos in a moved folder are listed and found again in the new folder', async () => {
   const folder = path.join(env.files, 'holiday');

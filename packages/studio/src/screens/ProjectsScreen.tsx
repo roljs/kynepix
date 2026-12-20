@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ProjectSummary } from '../bridge';
 import { Icon } from '../components/icons';
 import { Shell } from '../components/Shell';
@@ -19,11 +19,15 @@ export function ProjectsScreen({ error: openError, onOpen, onCreate }: Props) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = () =>
-    bridge.projects
+  // Lists can arrive out of order: an older one must not bring back a deleted project.
+  const asked = useRef(0);
+  const refresh = () => {
+    const turn = ++asked.current;
+    return bridge.projects
       .list()
-      .then(setProjects)
+      .then((list) => turn === asked.current && setProjects(list))
       .catch((e: unknown) => setError(messageOf(e)));
+  };
   useEffect(() => void refresh(), []);
 
   const act = async (fn: () => Promise<unknown>) => {
@@ -83,7 +87,7 @@ export function ProjectsScreen({ error: openError, onOpen, onCreate }: Props) {
               {confirmDelete === p.id ? (
                 <div className="confirm" role="alert">
                   <p>Delete “{p.name}”? {bridge.host.kind === 'web' ? 'Your own photos and music files are not touched.' : 'Its photos and music stay where they are.'}</p>
-                  <button className="danger" onClick={() => void act(() => bridge.projects.remove(p.id)).then(() => setConfirmDelete(null))}>
+                  <button className="danger" onClick={() => void act(() => bridge.projects.remove(p.id)).then(() => setConfirmDelete((open) => (open === p.id ? null : open)))}>
                     Delete project
                   </button>
                   <button onClick={() => setConfirmDelete(null)}>Keep</button>

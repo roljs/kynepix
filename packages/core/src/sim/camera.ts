@@ -146,7 +146,7 @@ export class CameraTrack {
     const move = moves[i]!;
     const u = phaseOf(move, t);
     const { flight } = move;
-    if (flight.kind === 'swap') return this.before(move, flight, u);
+    if (flight.kind === 'swap' || flight.kind === 'cloud') return this.before(move, flight, u);
     if (flight.kind === 'sheet') return this.overSheet(move, flight, u, surface);
     if (flight.kind === 'loop') return this.around(move, flight, u);
     return this.dive(move, flight, u);
@@ -258,7 +258,7 @@ export class CameraTrack {
   }
 
   /** In front of a photo turning into the next: back a little, swinging to the side, and in again. */
-  private before(move: Move, flight: Extract<Flight, { kind: 'swap' }>, u: number): CameraState {
+  private before(move: Move, flight: Extract<Flight, { kind: 'swap' | 'cloud' }>, u: number): CameraState {
     const a = this.plan.visits[move.index]!.distance;
     const b = this.plan.visits[move.index + 1]!.distance;
     const k = smoothstep(u);

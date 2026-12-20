@@ -13,7 +13,7 @@ interface Props {
   onSettings: (t: Template, values: SettingValues | undefined) => void;
 }
 
-const ICONS: Record<string, IconName> = { 'collage-plane': 'collage', 'kinetic-mosaic': 'mosaic', 'assembly-point': 'pieces', mobile: 'mobile', 'endless-stairs': 'stairs', 'infinite-zoom': 'nested', flock: 'bird', shapeshifter: 'swap' };
+const ICONS: Record<string, IconName> = { 'collage-plane': 'collage', 'kinetic-mosaic': 'mosaic', 'assembly-point': 'pieces', mobile: 'mobile', 'endless-stairs': 'stairs', 'infinite-zoom': 'nested', flock: 'bird', shapeshifter: 'swap', 'point-cloud': 'particles' };
 
 export function TemplatePanel({ project, locked, onSelect, onSettings }: Props) {
   return (

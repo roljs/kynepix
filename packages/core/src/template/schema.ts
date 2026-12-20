@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../plan/limits';
 
 /** The format version this build of the app writes and fully supports. */
-export const TEMPLATE_FORMAT_VERSION = '1.3.0';
+export const TEMPLATE_FORMAT_VERSION = '1.4.0';
 
 const semver = z.string().regex(/^\d+\.\d+\.\d+$/, 'must be a version like 1.0.0');
 
@@ -127,7 +127,38 @@ export const stageLayout = z.strictObject({
 });
 export type StageLayout = z.infer<typeof stageLayout>;
 
-export const layoutSchema = z.discriminatedUnion('kind', [packedPlaneLayout, mobileLayout, stairsLayout, nestedLayout, flockLayout, stageLayout]);
+export const cloudLayout = z.strictObject({
+  kind: z.literal('cloud'),
+  /** Share of the most particles the device draws. */
+  density: z.number().min(0.02).max(1),
+  /** Seconds a particle drifts for before it fades and is born again elsewhere, on average. */
+  lifetime: z.number().min(0.3).max(12),
+  /** How much lifetimes differ: 0 = not at all, 1 = from nothing to twice as long. */
+  lifetimeVariance: z.number().min(0).max(1),
+  /** Size of a drifting grain: 1 = as large as the bit of photo it came from. */
+  grain: z.number().min(0.2).max(2),
+  forces: z.strictObject({
+    /** Speed of the eddies in the air. */
+    turbulence: z.number().min(0).max(3),
+    /** Size of the largest eddies, relative to half the photo. */
+    eddies: z.number().min(0.3).max(3),
+    /** Speed of the steady wind, whose direction is picked for each move. */
+    wind: z.number().min(0).max(3),
+    /** Speed of a vortex around the middle. */
+    vortex: z.number().min(0).max(3),
+    /** Pull of gravity: above 0 grains sink, below 0 they rise like embers. */
+    gravity: z.number().min(-2).max(2),
+    /** Mass of a grain: light ones go wherever the air goes, heavy ones are thrown wide of its turns. */
+    mass: z.number().min(0.1).max(8),
+  }),
+  /** How far grains before and behind the photo are out of focus. */
+  blur: z.number().min(0).max(2),
+  /** Degrees the camera swings to the side on the way. */
+  orbit: z.number().min(0).max(45),
+});
+export type CloudLayout = z.infer<typeof cloudLayout>;
+
+export const layoutSchema = z.discriminatedUnion('kind', [packedPlaneLayout, mobileLayout, stairsLayout, nestedLayout, flockLayout, stageLayout, cloudLayout]);
 
 // ---- Choreography ---------------------------------------------------------
 

@@ -33,7 +33,7 @@ different but repeatable video:
 | `formatVersion` | Format version the file was written for. Files for a newer **major** version than the app supports are refused with an "update the app" message; older versions are migrated. |
 | `id`, `version`, `name`, `description` | Identity (kebab-case id), the template's own version, and what the user sees in the template picker. |
 | `photoCount` | Photo counts the template supports (within the app's 5–200). Outside it, the template is shown as unavailable with the reason. |
-| `layout` | Where photos live in space: in one connected collage, on mobiles, along a staircase, inside each other, in a flock, or taking turns in one place. |
+| `layout` | Where photos live in space: in one connected collage, on mobiles, along a staircase, inside each other, in a flock, or taking turns in one place, whole or as a cloud of particles. |
 | `choreography` | The order the camera visits photos and how it flies. `shuffled-tour`: visits in a seeded order with curved flights. |
 | `motion` | What physics does to the world during each move: a weighted `palette` of motions, how strongly music energy scales them, and the surface's stiffness and damping. |
 | `timing` | Minimum and preferred hold per photo, move duration, and the suggested length without music. With music these are the bounds the music's pace is drawn from; holds may then be as short as 1 s and up to 1.4 times the longest. |
@@ -131,6 +131,7 @@ Notes on the example:
 | | `nested` | `scale` (a parameter, or `"pixel"`: each photo starts as one pixel of the one around it), `direction` (`in`, `out`), `twist` |
 | | `flock` | `creature` (`birds`, `fish`), `depth`, `schemes` (lists of four colours: back, belly, markings, and wingtips or tail), `photoColors` (0 to 1: how much the photos' main colours replace them) |
 | | `stage` | `pieces`, `style` (`flip`, `swirl`, `burst`, `ribbon`, or choices), `orbit` |
+| | `cloud` | `density` (share of the most particles the device can have), `lifetime` (seconds), `lifetimeVariance` (0 to 1: how much lifetimes differ), `grain` (size), `forces` (`turbulence`, `eddies`, `wind`, `vortex`, `gravity`: below 0 they rise, `mass`), `blur` (depth of field), `orbit` |
 | `choreography` | `shuffled-tour` | `order` (`shuffle`, `date-taken`, `date-modified`, `sequence`; the project's own order wins), `maxAdjacentFraction`, `holdFill`, `flight` (`pullBack`, `arcHeight`, `overshoot`, `roll`, and optionally `height`, `tilt`, `loops`) |
 | `motion` | | `palette`, `energyResponse`, `stiffness`, `damping`, `intensity` (multiplies every strength) |
 | `motion.palette[]` | `tilt`, `bend`, `ripple`, `warp`, `sway` (the machine of `mobile`), `fly` (flocks), `none` | `weight`, `strength`, `frequency` (ripple, warp) |
@@ -139,3 +140,4 @@ New kinds arrive with new templates as minor format versions. Version 1.1 added
 shapes, depth, fragments, the `mobile`, `stairs` and `nested` layouts, `sway`
 and `none`, and settings. Version 1.2 added the `flock` and `stage` layouts, `fly`,
 and the `pixel` scale. Version 1.3 added `colors` to the `mobile` layout.
+Version 1.4 added the `cloud` layout.

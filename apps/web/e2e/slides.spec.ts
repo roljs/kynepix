@@ -149,9 +149,14 @@ test('slides and fades are in the exported video', async ({ page }) => {
 
   // The preview plays quietly at first.
   await page.getByLabel('Timeline').fill('0.5');
+  // Noted in the page as the music starts: on a busy computer the fade may be over before a test can ask.
+  await page.evaluate(() => {
+    const audio = document.querySelector('audio')!;
+    audio.addEventListener('play', () => (audio.dataset['startedAt'] = String(audio.volume)), { once: true });
+  });
   await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.locator('audio')).toHaveAttribute('data-started-at', /^0(\.[0-8]\d*)?$/);
   const volume = () => page.evaluate(() => document.querySelector('audio')!.volume);
-  expect(await volume()).toBeLessThan(0.9);
   await expect.poll(volume, { timeout: 20_000 }).toBe(1);
   await page.getByRole('button', { name: 'Pause' }).click();
 

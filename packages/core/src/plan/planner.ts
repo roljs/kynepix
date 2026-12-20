@@ -4,9 +4,10 @@
 //   move/<i>, motion/<i>                  from the move's override seed, if any
 import { musicGain } from '../music/fade';
 import { stream } from '../random/pcg';
-import type { Template } from '../template/schema';
+import type { CloudLayout, Template } from '../template/schema';
 import { applySettings, type SettingValues } from '../template/settings';
 import { aspectValue, holdDistance, VERTICAL_FOV_DEG } from './camera';
+import { layoutCloud } from './layout/cloud';
 import { layoutFlock } from './layout/flock';
 import type { Layout } from './layout/layout';
 import { layoutMobile } from './layout/mobile';
@@ -20,7 +21,7 @@ import { buildMusicTimeline, MUSIC_MIN_HOLD, onsetsOf, pulsesOf } from './musicT
 import { buildVisitOrder } from './order';
 import { resolveParam } from './params';
 import { buildTimeline, checkTiming, planDuration, SLIDE_MIN_HOLD, visitCount } from './timing';
-import { alongSheet } from './shape';
+import { alongSheet, unit } from './shape';
 import type { Flight, Machine, Move, MotionEvent, PhotoInfo, PlacedPhoto, PlanInputs, PlanResult, Reaction, ScenePlan, Visit } from './types';
 
 /** Rounds every number in a plan to 6 decimals, so serialised plans are stable and readable. */
@@ -36,7 +37,7 @@ function roundDeep<T>(value: T): T {
 }
 
 /** Layouts built along the route: every visit has its own place. */
-const ALONG_ROUTE = new Set<Template['layout']['kind']>(['stairs', 'nested', 'stage']);
+const ALONG_ROUTE = new Set<Template['layout']['kind']>(['stairs', 'nested', 'stage', 'cloud']);
 
 function layoutFor(template: Template, inputs: PlanInputs, route: PhotoInfo[]): Layout {
   const rng = stream(inputs.seed, 'layout');
@@ -54,6 +55,8 @@ function layoutFor(template: Template, inputs: PlanInputs, route: PhotoInfo[]): 
       return layoutFlock(template.layout, inputs.photos, aspect, rng);
     case 'stage':
       return layoutStage(template.layout, route, aspect);
+    case 'cloud':
+      return layoutCloud(route);
   }
 }
 
@@ -188,6 +191,7 @@ export function generatePlan(source: Template, given: PlanInputs, settings?: Set
     ...(fragments ? { fragments: { ...fragments, seed: inputs.seed } } : {}),
     ...(layout.pieces ? { pieces: layout.pieces } : {}),
     ...(layout.flock ? { flock: layout.flock } : {}),
+    ...(template.layout.kind === 'cloud' ? { cloud: cloudOf(template.layout) } : {}),
     visits: visitList,
     moves,
     music: { used: Boolean(inputs.music), beatSynced: Boolean(pacer?.beatReliable && timeline.onBeat.some(Boolean)), ...(inputs.music && inputs.reacts !== false ? soundOf(inputs.music, inputs.musicFade, reaction, duration) : {}) },
@@ -228,6 +232,9 @@ function runMachine(template: Template, machine: Machine, photos: PlacedPhoto[],
   return { ...machine, phases };
 }
 
+/** What a cloud is like, for the plan. How the camera moves is in the flights. */
+const cloudOf = ({ density, lifetime, lifetimeVariance, grain, forces, blur }: CloudLayout): NonNullable<ScenePlan['cloud']> => ({ density, lifetime, lifetimeVariance, grain, forces, blur });
+
 /** Chooses how the camera flies from one photo to the next. */
 function planFlight(template: Template, layout: Layout, from: PlacedPhoto, to: PlacedPhoto, infoById: ReadonlyMap<string, PhotoInfo>, fromDistance: number, toDistance: number, loop: boolean, rng: ReturnType<typeof stream>): Flight {
   const spec = template.choreography.flight;
@@ -262,6 +269,22 @@ function planFlight(template: Template, layout: Layout, from: PlacedPhoto, to: P
       orbit: [rng.range(0.5, 1) * orbit * (rng.next() < 0.5 ? -1 : 1), rng.range(-0.5, 0.5) * orbit],
       roll: resolveParam(spec.roll, rng),
       seed: Math.floor(rng.next() * 2 ** 32),
+    };
+  }
+  if (template.layout.kind === 'cloud') {
+    const { orbit } = template.layout;
+    // Mostly across the picture, and somewhat towards the viewer.
+    const heading = rng.range(-0.5, 0.5) + (rng.next() < 0.5 ? Math.PI : 0);
+    const side = rng.next() < 0.5 ? -1 : 1;
+    return {
+      kind: 'cloud',
+      pullBack: resolveParam(spec.pullBack, rng),
+      orbit: [side * rng.range(0.6, 1) * orbit, rng.range(-0.35, 0.5) * orbit],
+      roll: resolveParam(spec.roll, rng),
+      wind: unit([Math.cos(heading), Math.sin(heading) * 0.7 + 0.1, rng.range(0.1, 0.45)]),
+      turn: rng.next() < 0.5 ? 1 : -1,
+      axis: unit([rng.range(-0.5, 0.5), rng.range(0.1, 0.7), 1]),
+      seed: Math.floor(rng.next() * 2 ** 20),
     };
   }
   const pullBack = resolveParam(spec.pullBack, rng);

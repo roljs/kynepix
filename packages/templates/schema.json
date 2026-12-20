@@ -492,6 +492,100 @@
             "orbit"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "cloud"
+            },
+            "density": {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 1
+            },
+            "lifetime": {
+              "type": "number",
+              "minimum": 0.3,
+              "maximum": 12
+            },
+            "lifetimeVariance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "grain": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 2
+            },
+            "forces": {
+              "type": "object",
+              "properties": {
+                "turbulence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 3
+                },
+                "eddies": {
+                  "type": "number",
+                  "minimum": 0.3,
+                  "maximum": 3
+                },
+                "wind": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 3
+                },
+                "vortex": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 3
+                },
+                "gravity": {
+                  "type": "number",
+                  "minimum": -2,
+                  "maximum": 2
+                },
+                "mass": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 8
+                }
+              },
+              "required": [
+                "turbulence",
+                "eddies",
+                "wind",
+                "vortex",
+                "gravity",
+                "mass"
+              ],
+              "additionalProperties": false
+            },
+            "blur": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "orbit": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 45
+            }
+          },
+          "required": [
+            "kind",
+            "density",
+            "lifetime",
+            "lifetimeVariance",
+            "grain",
+            "forces",
+            "blur",
+            "orbit"
+          ],
+          "additionalProperties": false
         }
       ]
     },

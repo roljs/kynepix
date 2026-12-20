@@ -3,6 +3,7 @@ import { aspectValue } from '../plan/camera';
 import type { Box, ScenePlan } from '../plan/types';
 import { mix, type Frame } from '../plan/shape';
 import { CameraTrack, phaseOf, smoothstep, type CameraPose } from './camera';
+import { cloudAt, type CloudState } from './cloud';
 import { heldReaction, reactCamera, reactionStyles, type HeldReaction, type HeldStyle } from './reaction';
 import { heightAt, movesSurface, SurfaceSimulator, type SurfaceState } from './surface';
 import { TileSimulator, type TileState } from './tiles';
@@ -31,6 +32,8 @@ export interface WorldState {
   flat: Array<{ tile: number; amount: number }>;
   /** Solid parts of the scene. */
   boxes: Box[];
+  /** Set while a photo turns into the next as a cloud of particles. */
+  cloud?: CloudState;
   /** With music: what the sound does to the photo in focus. */
   reaction?: HeldReaction;
 }
@@ -104,7 +107,8 @@ export class WorldSimulator {
     const open = new Map<number, number>();
     for (const f of flat) open.set(f.tile, Math.max(open.get(f.tile) ?? 0, f.amount));
     const { tiles, boxes } = this.tiles.stateAt(t, open);
-    return { t, camera, light, surface, surfaceMoving, focus, tiles, flat, boxes, ...(reaction ? { reaction } : {}) };
+    const cloud = cloudAt(plan, move, t);
+    return { t, camera, light, surface, surfaceMoving, focus, tiles, flat, boxes, ...(cloud ? { cloud } : {}), ...(reaction ? { reaction } : {}) };
   }
 
   /** The latest visit that has begun. */

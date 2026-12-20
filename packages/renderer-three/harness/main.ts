@@ -8,11 +8,12 @@ import flock from '@kynepix/templates/flock.json';
 import infiniteZoom from '@kynepix/templates/infinite-zoom.json';
 import kineticMosaic from '@kynepix/templates/kinetic-mosaic.json';
 import mobile from '@kynepix/templates/mobile.json';
+import pointCloud from '@kynepix/templates/point-cloud.json';
 import shapeshifter from '@kynepix/templates/shapeshifter.json';
 import { ALL_FORMATS, AudioBufferSink, BufferSource, BufferTarget, CanvasSink, VideoSampleSink, Input } from 'mediabunny';
 import { exportVideo, GraphicsUnavailableError, heldPhotoSide, KynepixRenderer, PreviewPlayer, RENDERER_INFO, type PhotoImage } from '../src/index';
 
-const TEMPLATES = { 'collage-plane': collagePlane, 'kinetic-mosaic': kineticMosaic, 'assembly-point': assemblyPoint, mobile, 'endless-stairs': endlessStairs, 'infinite-zoom': infiniteZoom, flock, shapeshifter };
+const TEMPLATES = { 'collage-plane': collagePlane, 'kinetic-mosaic': kineticMosaic, 'assembly-point': assemblyPoint, mobile, 'endless-stairs': endlessStairs, 'infinite-zoom': infiniteZoom, flock, shapeshifter, 'point-cloud': pointCloud };
 
 const SHAPES: Array<[number, number]> = [
   [600, 400],
@@ -72,6 +73,7 @@ interface InitOptions {
   length?: number;
   template?: keyof typeof TEMPLATES;
   settings?: SettingValues;
+  quality?: 'high' | 'medium' | 'low';
   /** Real pictures, by address, used in turn instead of numbered cards. */
   pictures?: string[];
   /** With music: how photos react to it. */
@@ -150,7 +152,7 @@ async function init(opts: InitOptions = {}) {
     const ranges = Array.from({ length: 6 }, (_, r) => Array.from({ length: Math.ceil(opts.musicSeconds! * 12.5) }, (_, i) => 0.5 + 0.5 * Math.sin(i * (0.5 + r * 0.37))));
     music = { duration: audio.duration, beats, beatReliable: true, energy: [], energyRate: 10, levels: { rate: 12.5, ranges } };
   }
-  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: opts.length ?? 60, music, reaction: opts.reaction }, opts.settings);
+  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: opts.length ?? 60, music, reaction: opts.reaction, quality: opts.quality }, opts.settings);
   if (!r.ok) throw new Error('timing warning');
   plan = r.plan;
   sim = new WorldSimulator(plan);

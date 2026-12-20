@@ -7,6 +7,7 @@ import flock from '@kynepix/templates/flock.json';
 import infiniteZoom from '@kynepix/templates/infinite-zoom.json';
 import kineticMosaic from '@kynepix/templates/kinetic-mosaic.json';
 import mobile from '@kynepix/templates/mobile.json';
+import pointCloud from '@kynepix/templates/point-cloud.json';
 import shapeshifter from '@kynepix/templates/shapeshifter.json';
 
 export const catalog = buildCatalog([
@@ -18,6 +19,7 @@ export const catalog = buildCatalog([
   { source: 'infinite-zoom.json', data: infiniteZoom },
   { source: 'flock.json', data: flock },
   { source: 'shapeshifter.json', data: shapeshifter },
+  { source: 'point-cloud.json', data: pointCloud },
 ]);
 for (const p of catalog.problems) console.error(`Template ${p.source} is invalid and hidden:`, p.errors.map((e) => `${e.path}: ${e.message}`).join('; '));
 

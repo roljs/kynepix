@@ -2,7 +2,7 @@
 
 Kynepix turns your photos into videos. Your photos are laid out in a 3D world, and a camera flies between them while the world bends, ripples and tilts. If you add music, it can set the pace, with quick cuts in loud passages and longer looks in quiet ones, and make your photos move with the sound. Everything runs on your own device: no account, no cloud, and your photos never leave the device.
 
-It runs as a desktop app on Windows and Mac, and as a web app in the browser, also on phones. It has eight templates: **Collage Plane**, **Kinetic Mosaic**, **Assembly Point**, **Mobile**, **Endless Stairs**, **Infinite Zoom**, **Flock** and **Shapeshifter**.
+It runs as a desktop app on Windows and Mac, and as a web app in the browser, also on phones. It has nine templates: **Collage Plane**, **Kinetic Mosaic**, **Assembly Point**, **Mobile**, **Endless Stairs**, **Infinite Zoom**, **Flock**, **Shapeshifter** and **Point Cloud**.
 
 ## Using the app
 

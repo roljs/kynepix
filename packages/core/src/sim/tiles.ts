@@ -73,6 +73,8 @@ export class TileSimulator {
   private stage(move: Move | undefined, t: number): TilesState {
     const { plan } = this;
     const tiles = this.rest.tiles.map((x) => ({ ...x, visible: false }) as TileState);
+    // The renderer draws what is left of both photos with the cloud between them.
+    if (move?.flight.kind === 'cloud') return { tiles, boxes: [] };
     if (!move || move.flight.kind !== 'swap') {
       let at = 0;
       plan.visits.forEach((v, i) => {

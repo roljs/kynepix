@@ -20,6 +20,8 @@ const cases: Options[] = [
   { template: 'infinite-zoom', settings: { size: 'pixel' } },
   { template: 'flock', musicSeconds: 110 },
   { template: 'flock', settings: { creature: 'fish', depth: 2.5 } },
+  { template: 'point-cloud', photos: 10, quality: 'medium' },
+  { template: 'point-cloud', photos: 10, quality: 'medium', settings: { lifetime: 0.5, gravity: 1.5, density: 0.1 } },
   ...['flip', 'swirl', 'burst', 'ribbon'].map((style) => ({ template: 'shapeshifter' as const, settings: { style } as Record<string, string> })),
 ];
 

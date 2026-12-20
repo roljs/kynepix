@@ -8,6 +8,7 @@ import { bendPoint, creatureMesh, creaturePoint, heightAt, mainColors, parseColo
 import { abs, attribute, float, length, mix, sin, smoothstep, texture as textureNode, uniform, uv } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { HeldEffect, isDrawn } from './HeldEffect';
+import { ParticleCloud, type CloudPhoto } from './ParticleCloud';
 
 export type GraphicsBackend = 'webgpu' | 'webgl2';
 
@@ -197,6 +198,8 @@ const AMBIENT_INTENSITY = (1 - SUN_SHARE) * Math.PI;
 export class KynepixRenderer {
   readonly backend: GraphicsBackend;
   private readonly renderer: THREE.WebGPURenderer;
+  /** Drawn by the processor, for want of a graphics card. */
+  private readonly software: boolean;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 500);
   private readonly sun: THREE.DirectionalLight;
@@ -214,15 +217,18 @@ export class KynepixRenderer {
   private frameHeight = 1;
   /** What the sound does to the photo shown full screen. */
   private readonly effect = new HeldEffect(WHITE);
+  /** A photo on its way to the next as particles. */
+  private readonly cloud = new ParticleCloud(WHITE, SUN_DIRECTION);
 
   private constructor(renderer: THREE.WebGPURenderer, options: RendererOptions) {
     this.renderer = renderer;
     this.backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
+    this.software = isSoftware(renderer);
     this.meshScale = options.meshScale ?? 1;
     this.scene.background = new THREE.Color(BACKGROUND);
     this.scene.add(new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY));
     this.sun = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
-    this.scene.add(this.sun, this.sun.target, this.effect.mesh);
+    this.scene.add(this.sun, this.sun.target, this.effect.mesh, this.cloud.group);
     this.setSize(options.width, options.height);
   }
 
@@ -263,6 +269,7 @@ export class KynepixRenderer {
       this.textures.delete(image);
     }
     this.plan = plan;
+    this.cloud.setPlan(plan, this.software ? SOFTWARE_SHARE : 1, drawsFloats(this.renderer));
     this.camera.fov = plan.camera.verticalFovDeg;
     this.camera.updateProjectionMatrix();
     this.renderer.shadowMap.enabled = plan.surface.shadows;
@@ -448,6 +455,18 @@ export class KynepixRenderer {
     this.camera.up.set(...c.up);
     this.camera.lookAt(...c.target);
     this.camera.rotateZ((c.roll * Math.PI) / 180);
+    this.poseCloud(state);
+  }
+
+  /** Moves the particles on to this frame, and draws what they need. */
+  private poseCloud({ cloud }: WorldState) {
+    if (!cloud) return this.cloud.hide();
+    const side = (index: number): CloudPhoto => {
+      const { photo, look } = this.tiles[index]!;
+      return { photo, map: look.map.value as THREE.Texture, tint: look.hasImage ? 0xffffff : NO_IMAGE_COLOR };
+    };
+    this.camera.updateMatrixWorld();
+    this.cloud.show(this.renderer, cloud, side(cloud.from), side(cloud.to), this.camera, this.frameHeight);
   }
 
   /** Lets the sound change the held photo. */
@@ -558,10 +577,27 @@ export class KynepixRenderer {
   dispose() {
     this.clearTiles();
     this.effect.dispose();
+    this.cloud.dispose();
     for (const t of this.textures.values()) t.dispose();
     this.textures.clear();
     this.renderer.dispose();
   }
+}
+
+/** Share of a cloud's particles that is drawn without a graphics card. */
+const SOFTWARE_SHARE = 0.012;
+
+/** Whether it can draw into textures of full precision: not every phone can with WebGL. */
+function drawsFloats({ backend }: THREE.WebGPURenderer): boolean {
+  const { gl } = backend as unknown as { gl?: WebGL2RenderingContext };
+  return !gl || gl.getExtension('EXT_color_buffer_float') !== null;
+}
+
+function isSoftware({ backend }: THREE.WebGPURenderer): boolean {
+  const { gl, device } = backend as unknown as { gl?: WebGL2RenderingContext; device?: { adapterInfo?: { isFallbackAdapter?: boolean; description?: string } } };
+  if (!gl) return device?.adapterInfo?.isFallbackAdapter ?? false;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
 }
 
 type PartShape = NonNullable<Box['shape']>;

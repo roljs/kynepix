@@ -3,13 +3,30 @@
 // result does not depend on how fast the device is. Audio is AAC; where the
 // platform has no AAC encoder (Linux, some browsers) a WebAssembly one is used.
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
-import type { WorldSimulator } from '@kynepix/core';
+import type { CloudState, WorldSimulator } from '@kynepix/core';
 import { AudioBufferSource, CanvasSource, Mp4OutputFormat, NullTarget, Output, Quality, canEncodeAudio, canEncodeVideo, type Target } from 'mediabunny';
 import type { KynepixRenderer } from '../KynepixRenderer';
 import type { CanEncode, ExportSpeed, SpeedSample } from './presets';
 
 /** Encoding quality: high enough that photos keep their fine detail. */
 const QUALITY = new Quality('very-high');
+
+/** H.264's scale for how coarsely a frame is stored: what QUALITY comes to, and what is enough for flying grains. */
+const COARSENESS = { photo: 16, grains: 30 } as const;
+
+/**
+ * Hundreds of thousands of grains in flight cannot be predicted from the last
+ * frame: stored as finely as a photo, they take about nine times the space of any
+ * other template, more than many players can keep up with. Nobody can tell in
+ * motion. Photos, and grains that have just left one or are about to settle,
+ * are stored as finely as ever. Devices that only know a bit rate ignore this.
+ */
+export function storedAs(cloud: Pick<CloudState, 'time' | 'duration'> | undefined): VideoEncoderEncodeOptions | undefined {
+  if (!cloud) return undefined;
+  const u = cloud.time / cloud.duration;
+  const flying = Math.min(1, Math.max(0, Math.min(u, 1 - u) / 0.2));
+  return { avc: { quantizer: Math.round(COARSENESS.photo + flying * (COARSENESS.grains - COARSENESS.photo)) } } as VideoEncoderEncodeOptions;
+}
 
 /** AAC encodes audio in blocks of this many samples per channel. */
 export const AAC_FRAME = 1024;
@@ -165,9 +182,10 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
       const t = n / frameRate; // the exact frame time, never the wall clock
       await addSound(t + 1);
       await job.beforeFrame?.(t);
-      await renderer.render(sim.stateAt(t));
+      const state = sim.stateAt(t);
+      await renderer.render(state);
       // The frame is captured in the same task it was drawn in.
-      await video.add(t, 1 / frameRate);
+      await video.add(t, 1 / frameRate, storedAs(state.cloud));
       if (job.frameDelayMs) await sleep(job.frameDelayMs);
       const elapsedMs = performance.now() - started;
       const done = n + 1;
