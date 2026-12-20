@@ -15,7 +15,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json --emitDeclarationOnly && esbuild src/index.ts --bundle --format=esm --platform=neutral --target=es2022 --sourcemap --external:zod --outfile=dist/index.js",
+    "build": "tsc -p tsconfig.build.json --emitDeclarationOnly && esbuild src/index.ts --bundle --format=esm --platform=neutral --target=es2022 --sourcemap --external:zod --external:fflate --outfile=dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
@@ -26,6 +26,7 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "zod": "^4.6.7"
   }
 }

@@ -19,6 +19,7 @@ import { placeOnMachine } from './machine';
 import { MAX_PHOTOS, MIN_PHOTOS } from './limits';
 import { buildMusicTimeline, MUSIC_MIN_HOLD, onsetsOf, pulsesOf } from './musicTiming';
 import { buildVisitOrder } from './order';
+import { soundEvents } from './sounds';
 import { resolveParam } from './params';
 import { buildTimeline, checkTiming, planDuration, SLIDE_MIN_HOLD, visitCount } from './timing';
 import { alongSheet, unit } from './shape';
@@ -37,7 +38,7 @@ function roundDeep<T>(value: T): T {
 }
 
 /** Layouts built along the route: every visit has its own place. */
-const ALONG_ROUTE = new Set<Template['layout']['kind']>(['stairs', 'nested', 'stage', 'cloud']);
+const ALONG_ROUTE = new Set<Template['layout']['kind']>(['stairs', 'nested', 'stage', 'cloud', 'scene']);
 
 function layoutFor(template: Template, inputs: PlanInputs, route: PhotoInfo[]): Layout {
   const rng = stream(inputs.seed, 'layout');
@@ -56,6 +57,7 @@ function layoutFor(template: Template, inputs: PlanInputs, route: PhotoInfo[]): 
     case 'stage':
       return layoutStage(template.layout, route, aspect);
     case 'cloud':
+    case 'scene':
       return layoutCloud(route);
   }
 }
@@ -192,6 +194,8 @@ export function generatePlan(source: Template, given: PlanInputs, settings?: Set
     ...(layout.pieces ? { pieces: layout.pieces } : {}),
     ...(layout.flock ? { flock: layout.flock } : {}),
     ...(template.layout.kind === 'cloud' ? { cloud: cloudOf(template.layout) } : {}),
+    ...(template.layout.kind === 'scene' ? { scene: { name: template.layout.scene, params: template.layout.params } } : {}),
+    ...(template.sounds?.length ? { sounds: soundEvents(template.sounds, visitList, moves, inputs.music, duration) } : {}),
     visits: visitList,
     moves,
     music: { used: Boolean(inputs.music), beatSynced: Boolean(pacer?.beatReliable && timeline.onBeat.some(Boolean)), ...(inputs.music && inputs.reacts !== false ? soundOf(inputs.music, inputs.musicFade, reaction, duration) : {}) },
@@ -271,6 +275,7 @@ function planFlight(template: Template, layout: Layout, from: PlacedPhoto, to: P
       seed: Math.floor(rng.next() * 2 ** 32),
     };
   }
+  if (template.layout.kind === 'scene') return { kind: 'scene', seed: Math.floor(rng.next() * 2 ** 31) };
   if (template.layout.kind === 'cloud') {
     const { orbit } = template.layout;
     // Mostly across the picture, and somewhat towards the viewer.

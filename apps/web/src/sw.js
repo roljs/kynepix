@@ -21,6 +21,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  // The AI kit is for reading as it is on the server, never the app.
+  if (/\/(kit\/|kit$|llms\.txt$)/.test(new URL(request.url).pathname)) return;
   const key = request.mode === 'navigate' ? './' : request;
   e.respondWith(
     caches

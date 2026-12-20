@@ -1,0 +1,193 @@
+// Templates whose own code draws the moves (specs/template-runtime), on real frames, without a graphics card.
+import { readdirSync, readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+type Options = Parameters<typeof window.harness.init>[0];
+const example = new URL('../../template-sdk/examples/ink-bloom/', import.meta.url);
+const ink = { template: JSON.parse(readFileSync(new URL('template.json', example), 'utf8')) as Record<string, unknown>, code: readFileSync(new URL('code/template.js', example), 'utf8') };
+const base: Options = { pkg: ink, photos: 6, length: 40, seed: 7, width: 320, height: 180, forceWebGL: true };
+
+/** A template that draws with the given code; its scene is "test.probe/probe". */
+const probe = (code: string) => ({ template: { ...ink.template, id: 'probe', layout: { kind: 'scene', scene: 'test.probe/probe', params: {} }, settings: [] }, code });
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await page.waitForFunction(() => window.harness?.ready === true);
+  await page.evaluate(() => {
+    const view = document.getElementById('view') as HTMLCanvasElement;
+    const frames = new Map<string, Uint8ClampedArray>();
+    Object.assign(window, {
+      snap: async (name: string, t: number) => {
+        await window.harness.renderAt(t);
+        const c = new OffscreenCanvas(view.width, view.height).getContext('2d')!;
+        c.drawImage(view, 0, 0);
+        frames.set(name, c.getImageData(0, 0, view.width, view.height).data);
+      },
+      gap: (a: string, b: string) => {
+        const [x, y] = [frames.get(a)!, frames.get(b)!];
+        let sum = 0;
+        for (let i = 0; i < x.length; i++) sum += Math.abs(x[i]! - y[i]!);
+        return sum / x.length;
+      },
+      centre: (name: string) => {
+        const f = frames.get(name)!;
+        const i = (90 * 320 + 160) * 4;
+        return [f[i], f[i + 1], f[i + 2]];
+      },
+    });
+  });
+});
+
+declare global {
+  interface Window {
+    snap(name: string, t: number): Promise<void>;
+    gap(a: string, b: string): number;
+    centre(name: string): number[];
+  }
+}
+
+const init = (page: Page, options: Options = {}) => page.evaluate((o) => window.harness.init(o), { ...base, ...options });
+
+// Scenario: Behaviours from code; Promises kept by the app (the photos at rest belong to the app)
+test('draws the moves with its own code, starting and ending as the photos at rest', async ({ page }) => {
+  expect((await init(page)).ok).toBe(true);
+  const r = await page.evaluate(async () => {
+    const out = [];
+    for (const m of window.harness.plan()!.moves.slice(0, 2)) {
+      await window.snap('restA', m.start - 0.001);
+      await window.snap('startA', m.start + 0.001);
+      await window.snap('middle', (m.start + m.end) / 2);
+      await window.snap('endB', m.end - 0.001);
+      await window.snap('restB', m.end + 0.001);
+      out.push({ start: window.gap('restA', 'startA'), end: window.gap('endB', 'restB'), fromA: window.gap('middle', 'restA'), fromB: window.gap('middle', 'restB') });
+    }
+    return { out, failures: window.harness.failures() };
+  });
+  expect(r.failures).toEqual([]);
+  for (const m of r.out) {
+    expect(m.start).toBeLessThan(0.5);
+    expect(m.end).toBeLessThan(0.5);
+    expect(m.fromA).toBeGreaterThan(5);
+    expect(m.fromB).toBeGreaterThan(5);
+  }
+});
+
+// Scenario: Always correct (every example of the AI kit draws its moves)
+const examples = new URL('../../template-sdk/examples/', import.meta.url);
+for (const name of readdirSync(examples).filter((d) => readdirSync(new URL(`${d}/`, examples)).includes('code')))
+  test(`the example ${name} draws its moves with edges at rest`, async ({ page }) => {
+    const dir = new URL(`${name}/`, examples);
+    const pkg = { template: JSON.parse(readFileSync(new URL('template.json', dir), 'utf8')) as unknown, code: readFileSync(new URL('code/template.js', dir), 'utf8') };
+    expect((await init(page, { pkg })).ok).toBe(true);
+    const r = await page.evaluate(async () => {
+      const m = window.harness.plan()!.moves[0]!;
+      await window.snap('rest', m.start - 0.001);
+      await window.snap('start', m.start + 0.001);
+      for (let t = m.start + 0.02; t < m.end; t += 0.1) await window.harness.renderAt(t);
+      await window.snap('middle', (m.start + m.end) / 2);
+      await window.snap('end', m.end - 0.001);
+      await window.snap('after', m.end + 0.001);
+      return { start: window.gap('rest', 'start'), end: window.gap('end', 'after'), moved: window.gap('middle', 'rest'), failures: window.harness.failures() };
+    });
+    expect(r.failures).toEqual([]);
+    expect(r.start).toBeLessThan(0.5);
+    expect(r.end).toBeLessThan(0.5);
+    expect(r.moved).toBeGreaterThan(5);
+  });
+
+// Scenario: Same video every time
+test('draws the same frame every time, whether played through or jumped to', async ({ page }) => {
+  await init(page);
+  const r = await page.evaluate(async () => {
+    const m = window.harness.plan()!.moves[1]!;
+    const t = m.start + (m.end - m.start) * 0.6;
+    for (let x = m.start + 0.01; x < t; x += 1 / 30) await window.harness.renderAt(x);
+    await window.snap('played', t);
+    await window.snap('elsewhere', window.harness.plan()!.moves[0]!.start + 1);
+    await window.snap('jumped', t);
+    await window.snap('again', t);
+    return { jump: window.gap('played', 'jumped'), again: window.gap('jumped', 'again') };
+  });
+  expect(r.again).toBe(0);
+  expect(r.jump).toBeLessThan(0.5);
+});
+
+// Scenario: Sandbox
+test('the code cannot reach the network, storage or the app', async ({ page }) => {
+  const code = `
+export default function register(kit) {
+  const reached = [];
+  const tryIt = async (name, f) => { try { await f(); reached.push(name); } catch {} };
+  kit.scene('probe', {
+    async setup(ctx) {
+      await tryIt('fetch', () => fetch('https://example.com/'));
+      await tryIt('fetch app', () => fetch(location.origin === 'null' ? 'http://localhost:5174/' : location.origin));
+      await tryIt('websocket', () => new Promise((ok, no) => { const w = new WebSocket('ws://localhost:5174/'); w.onopen = ok; w.onerror = no; }));
+      await tryIt('indexedDB', () => new Promise((ok, no) => { const r = indexedDB.open('x'); r.onsuccess = ok; r.onerror = no; }));
+      await tryIt('importScripts', () => importScripts('http://localhost:5174/main.ts'));
+      await tryIt('eval', () => eval('1'));
+      await tryIt('parent', () => { if (typeof parent !== 'undefined' || typeof document !== 'undefined') return; throw 0; });
+      this.color = reached.length ? 0xff0000 : 0x00ff00;
+    },
+    render(ctx) {
+      ctx.renderer.setClearColor(this.color, 1);
+      ctx.renderer.clear();
+    },
+  });
+}`;
+  await init(page, { pkg: probe(code) });
+  const r = await page.evaluate(async () => {
+    const m = window.harness.plan()!.moves[0]!;
+    await window.snap('middle', (m.start + m.end) / 2);
+    return { centre: window.centre('middle'), failures: window.harness.failures() };
+  });
+  expect(r.failures).toEqual([]);
+  expect(r.centre).toEqual([0, 255, 0]);
+});
+
+// Scenario: Behaviours from code (the package's own files)
+test('the code reads its own assets, and nothing else', async ({ page }) => {
+  const code = `
+export default (kit) => kit.scene('probe', {
+  async setup(ctx) {
+    const text = new TextDecoder().decode(ctx.asset('assets/data.txt'));
+    const picture = await ctx.texture('assets/dot.png');
+    this.color = text === 'hello' && picture.image.width === 1 && ctx.asset('assets/none') === undefined ? 0x00ff00 : 0xff0000;
+  },
+  render(ctx) { ctx.renderer.setClearColor(this.color, 1); ctx.renderer.clear(); },
+});`;
+  // A 1 x 1 PNG.
+  const dot = [...Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')];
+  await init(page, { pkg: { ...probe(code), files: { 'assets/data.txt': [...Buffer.from('hello')], 'assets/dot.png': dot } } });
+  const r = await page.evaluate(async () => {
+    const m = window.harness.plan()!.moves[0]!;
+    await window.snap('middle', (m.start + m.end) / 2);
+    return { centre: window.centre('middle'), failures: window.harness.failures() };
+  });
+  expect(r.failures).toEqual([]);
+  expect(r.centre).toEqual([0, 255, 0]);
+});
+
+// Scenario: Failures stay contained
+for (const [name, code, limit] of [
+  ['a frame that never ends', `export default (kit) => kit.scene('probe', { render() { for (;;) {} } });`, 1500],
+  ['code that does not run', `export default (kit) => { kit.scene('probe', { render() {} }); };\nthis is not javascript`, 8000],
+  ['code that throws', `export default (kit) => kit.scene('probe', { render() { throw new Error('broken on purpose'); } });`, 8000],
+  ['a scene that is not there', `export default (kit) => kit.scene('other', { render() {} });`, 8000],
+] as const)
+  test(`${name} ends the template's part, and the video goes on with the photos`, async ({ page }) => {
+    await init(page, { pkg: probe(code), frameLimitMs: limit });
+    const r = await page.evaluate(async () => {
+      const [a, b] = window.harness.plan()!.moves;
+      await window.snap('first', (a!.start + a!.end) / 2);
+      // Later frames are drawn at once, with the photo at rest.
+      const started = performance.now();
+      await window.snap('later', b!.start + 0.3 * (b!.end - b!.start));
+      await window.snap('rest', b!.start - 0.01);
+      return { failures: window.harness.failures(), ms: performance.now() - started, same: window.gap('later', 'rest') };
+    });
+    expect(r.failures).toHaveLength(1);
+    expect(r.ms).toBeLessThan(1000);
+    expect(r.same).toBeLessThan(0.5);
+  });

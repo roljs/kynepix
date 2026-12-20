@@ -5,6 +5,7 @@
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import type { CloudState, WorldSimulator } from '@kynepix/core';
 import { AudioBufferSource, CanvasSource, Mp4OutputFormat, NullTarget, Output, Quality, canEncodeAudio, canEncodeVideo, type Target } from 'mediabunny';
+import { mixSounds, type TemplateSounds } from '../TemplateSounds';
 import type { KynepixRenderer } from '../KynepixRenderer';
 import type { CanEncode, ExportSpeed, SpeedSample } from './presets';
 
@@ -59,6 +60,8 @@ export interface ExportJob {
   audio?: AudioBuffer;
   /** The music's volume at time t, 0..1. */
   volume?: (t: number) => number;
+  /** The template's own sounds, mixed in below the music. */
+  sounds?: TemplateSounds;
   target: Target;
   signal?: AbortSignal;
   onProgress?: (p: ExportProgress) => void;
@@ -103,7 +106,7 @@ const CHUNK_BLOCKS = 470;
  * padding from making the audio track longer than the video (found by the
  * export spike on macOS).
  */
-export function* soundtrack(music: AudioBuffer, durationSeconds: number, volume: (t: number) => number = () => 1): Generator<AudioBuffer> {
+export function* soundtrack(music: AudioBuffer, durationSeconds: number, volume: (t: number) => number = () => 1, sounds?: TemplateSounds): Generator<AudioBuffer> {
   const { sampleRate, numberOfChannels } = music;
   const total = Math.max(1, Math.floor((durationSeconds * sampleRate) / AAC_FRAME)) * AAC_FRAME;
   for (let start = 0; start < total; start += CHUNK_BLOCKS * AAC_FRAME) {
@@ -117,9 +120,18 @@ export function* soundtrack(music: AudioBuffer, durationSeconds: number, volume:
         i += part.length;
       }
     }
-    yield applyVolume(out, (t) => volume(start / sampleRate + t));
+    const mixed = applyVolume(out, (t) => volume(start / sampleRate + t));
+    yield sounds ? mixSounds(mixed, start / sampleRate, sounds) : mixed;
   }
 }
+
+/** Silence to put the template's sounds on, when there is no music. */
+function silence(): AudioBuffer {
+  return new AudioBuffer({ length: SOUND_RATE, sampleRate: SOUND_RATE, numberOfChannels: 2 });
+}
+
+/** Samples per second of a soundtrack made only of the template's sounds. */
+const SOUND_RATE = 48_000;
 
 /** Samples between the points at which the volume is worked out; in between it changes evenly. */
 const VOLUME_STEP = 256;
@@ -149,14 +161,15 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
     if (job.signal?.aborted) throw new ExportCancelledError();
   };
   throwIfCancelled();
-  if (job.audio) await ensureAacEncoder();
+  const withSounds = !!job.sounds?.events.length && job.sounds.volume > 0;
+  if (job.audio || withSounds) await ensureAacEncoder();
 
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: false }), target: job.target });
   let encoderConfig: VideoEncoderConfig | undefined;
   const video = new CanvasSource(renderer.canvas, { codec: 'avc', quality: QUALITY, keyFrameInterval: 2, hardwareAcceleration: 'no-preference', onEncoderConfig: (cfg) => (encoderConfig = cfg) });
   output.addVideoTrack(video, { frameRate });
   let audio: AudioBufferSource | undefined;
-  if (job.audio) {
+  if (job.audio || withSounds) {
     audio = new AudioBufferSource({ codec: 'aac', bitrate: 192_000 });
     output.addAudioTrack(audio);
   }
@@ -164,7 +177,7 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
   const started = performance.now();
   try {
     await output.start();
-    const sound = job.audio && soundtrack(job.audio, duration, job.volume);
+    const sound = (job.audio || withSounds) && soundtrack(job.audio ?? silence(), duration, job.audio ? job.volume : () => 0, withSounds ? job.sounds : undefined);
     let soundUntil = 0;
     /** Adds the sound up to time t. */
     const addSound = async (t: number) => {

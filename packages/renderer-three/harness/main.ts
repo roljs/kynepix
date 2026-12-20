@@ -11,7 +11,7 @@ import mobile from '@kynepix/templates/mobile.json';
 import pointCloud from '@kynepix/templates/point-cloud.json';
 import shapeshifter from '@kynepix/templates/shapeshifter.json';
 import { ALL_FORMATS, AudioBufferSink, BufferSource, BufferTarget, CanvasSink, VideoSampleSink, Input } from 'mediabunny';
-import { exportVideo, GraphicsUnavailableError, heldPhotoSide, KynepixRenderer, PreviewPlayer, RENDERER_INFO, type PhotoImage } from '../src/index';
+import { exportVideo, GraphicsUnavailableError, heldPhotoSide, KynepixRenderer, PreviewPlayer, provideTemplateCode, RENDERER_INFO, TEMPLATE_LIMITS, type PhotoImage } from '../src/index';
 
 const TEMPLATES = { 'collage-plane': collagePlane, 'kinetic-mosaic': kineticMosaic, 'assembly-point': assemblyPoint, mobile, 'endless-stairs': endlessStairs, 'infinite-zoom': infiniteZoom, flock, shapeshifter, 'point-cloud': pointCloud };
 
@@ -80,7 +80,14 @@ interface InitOptions {
   reaction?: Reaction;
   /** Plain grey photos instead of numbered cards. */
   blank?: boolean;
+  /** A template from a package, with its code: used instead of `template`. */
+  pkg?: { template: unknown; code?: string; files?: Record<string, number[]> };
+  /** Milliseconds a template's code may take for a frame. */
+  frameLimitMs?: number;
 }
+
+/** Failures of a template's code, as the renderer reported them. */
+const failures: string[] = [];
 
 /** A 16-bit mono WAV click track at 120 BPM. */
 function clickWav(seconds: number): Blob {
@@ -129,7 +136,10 @@ async function init(opts: InitOptions = {}) {
     Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true });
     HTMLCanvasElement.prototype.getContext = () => null;
   }
-  const v = validateTemplate(TEMPLATES[opts.template ?? 'collage-plane']);
+  const v = validateTemplate(opts.pkg?.template ?? TEMPLATES[opts.template ?? 'collage-plane']);
+  failures.length = 0;
+  TEMPLATE_LIMITS.frame = opts.frameLimitMs ?? 8000;
+  if (v.ok && v.template.layout.kind === 'scene') provideTemplateCode(v.template.layout.scene.split('/')[0]!, opts.pkg?.code, Object.fromEntries(Object.entries(opts.pkg?.files ?? {}).map(([p, b]) => [p, Uint8Array.from(b)])));
   if (!v.ok) throw new Error('invalid template');
   const n = opts.photos ?? 12;
   const pictures = opts.pictures && (await Promise.all(opts.pictures.map(async (url) => createImageBitmap(await (await fetch(url)).blob()))));
@@ -158,7 +168,7 @@ async function init(opts: InitOptions = {}) {
   sim = new WorldSimulator(plan);
   try {
     renderer?.dispose();
-    renderer = await KynepixRenderer.create({ canvas, width, height, forceWebGL: opts.forceWebGL });
+    renderer = await KynepixRenderer.create({ canvas, width, height, forceWebGL: opts.forceWebGL, onTemplateFailure: (e) => failures.push(e.message) });
   } catch (err) {
     if (err instanceof GraphicsUnavailableError) return { ok: false as const, error: err.message };
     throw err;
@@ -568,8 +578,9 @@ declare global {
       exportClip: typeof exportClip;
       cropCheck: typeof cropCheck;
       fidelity: typeof fidelity;
+      failures: () => string[];
     };
   }
 }
 
-window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, pixels, heldCoverage, plan: () => plan, preview, exportClip, cropCheck, fidelity };
+window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, pixels, heldCoverage, plan: () => plan, preview, exportClip, cropCheck, fidelity, failures: () => [...failures] };

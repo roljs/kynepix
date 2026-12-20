@@ -4,11 +4,22 @@
 //
 // Graphics: Three.js WebGPURenderer uses WebGPU where the device offers it and
 // falls back to WebGL2 on its own (spec: Graphics capability fallback).
-import { bendPoint, creatureMesh, creaturePoint, heightAt, mainColors, parseColor, piecesOf, tintScheme, type Box, type Flock, type Piece, type PlacedPhoto, type PieceState, type Rgb, type ScenePlan, type TileState, type Vec3, type WorldState } from '@kynepix/core';
+import { bendPoint, creatureMesh, creaturePoint, heightAt, mainColors, parseColor, piecesOf, tintScheme, type Box, type Flock, type Piece, type PlacedPhoto, type PieceState, type Rgb, type ScenePlan, type TileState, type SceneState, type Vec3, type WorldState } from '@kynepix/core';
 import { abs, attribute, float, length, mix, sin, smoothstep, texture as textureNode, uniform, uv } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { HeldEffect, isDrawn } from './HeldEffect';
 import { ParticleCloud, type CloudPhoto } from './ParticleCloud';
+import { SceneOverlay } from './sandbox/SceneOverlay';
+import { SceneSandbox, TemplateFailure } from './sandbox/SceneSandbox';
+
+/** Code and files of the templates that draw their own moves, by the name before the slash in their scenes (specs/template-runtime). */
+const templateCode = new Map<string, { code: string; assets: Readonly<Record<string, Uint8Array>> }>();
+
+/** Makes a template's code, and its assets, available to the renderers made from now on. */
+export function provideTemplateCode(namespace: string, code: string | undefined, files: Readonly<Record<string, Uint8Array>> = {}) {
+  if (code === undefined) templateCode.delete(namespace);
+  else templateCode.set(namespace, { code, assets: Object.fromEntries(Object.entries(files).filter(([path]) => path.startsWith('assets/'))) });
+}
 
 export type GraphicsBackend = 'webgpu' | 'webgl2';
 
@@ -33,6 +44,8 @@ export interface RendererOptions {
   /** Multiplies the plan's surface resolution (preview may use less than export). */
   meshScale?: number;
   antialias?: boolean;
+  /** Called once when a template's own code fails; the video goes on with the photos at rest. */
+  onTemplateFailure?: (error: TemplateFailure) => void;
 }
 
 interface Tile {
@@ -219,12 +232,20 @@ export class KynepixRenderer {
   private readonly effect = new HeldEffect(WHITE);
   /** A photo on its way to the next as particles. */
   private readonly cloud = new ParticleCloud(WHITE, SUN_DIRECTION);
+  /** The latest image of each photo, for templates whose code draws the moves. */
+  private readonly images = new Map<string, PhotoImage>();
+  private sandbox?: { key: string; ready: Promise<SceneSandbox | undefined>; move?: number };
+  private sceneFailure?: TemplateFailure;
+  private readonly onTemplateFailure?: (error: TemplateFailure) => void;
+  /** The template's picture over the app's own: a quad covering the frame. */
+  private readonly overlay = new SceneOverlay();
 
   private constructor(renderer: THREE.WebGPURenderer, options: RendererOptions) {
     this.renderer = renderer;
     this.backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
     this.software = isSoftware(renderer);
     this.meshScale = options.meshScale ?? 1;
+    this.onTemplateFailure = options.onTemplateFailure;
     this.scene.background = new THREE.Color(BACKGROUND);
     this.scene.add(new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY));
     this.sun = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
@@ -269,6 +290,10 @@ export class KynepixRenderer {
       this.textures.delete(image);
     }
     this.plan = plan;
+    this.sceneFailure = undefined;
+    if (this.sandbox) this.sandbox.move = undefined;
+    this.images.clear();
+    for (const [id, image] of images) this.images.set(id, image);
     this.cloud.setPlan(plan, this.software ? SOFTWARE_SHARE : 1, drawsFloats(this.renderer));
     this.camera.fov = plan.camera.verticalFovDeg;
     this.camera.updateProjectionMatrix();
@@ -317,6 +342,7 @@ export class KynepixRenderer {
 
   /** Replaces one photo's image, for example with a sharper one while it is featured; or puts back the one given to setPlan. */
   setPhotoImage(photoId: string, image: PhotoImage) {
+    this.images.set(photoId, image);
     for (const tile of this.tiles) if (tile.photoId === photoId) this.applyTexture(tile, this.textures.get(image) ?? this.makeTexture(image));
   }
 
@@ -554,6 +580,74 @@ export class KynepixRenderer {
     // frames in that time, and each needs shadows of its own.
     (this.renderer as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
     this.renderer.render(this.scene, this.camera);
+    if (state.scene && state.scene.share > 0) await this.drawScene(state.scene);
+  }
+
+  /** The template's own picture of a move, over the photo at rest. */
+  private async drawScene(state: SceneState) {
+    const sandbox = await this.sceneSandbox();
+    if (!sandbox || sandbox.failed) return;
+    try {
+      if (this.sandbox!.move !== state.move.index) {
+        const [fromImage, toImage] = await Promise.all([this.bitmapOf(state.move.from.photoId), this.bitmapOf(state.move.to.photoId)]);
+        const { from, to } = state.move;
+        sandbox.move({ index: state.move.index, from: { rect: from.rect, crop: from.crop }, to: { rect: to.rect, crop: to.crop }, fromImage, toImage, duration: state.move.duration, seed: state.move.seed });
+        this.sandbox!.move = state.move.index;
+      }
+      const bitmap = await sandbox.frameAt({ index: state.move.index, t: state.t, level: state.level, beat: state.pulse });
+      this.overlay.draw(this.renderer, bitmap, state.share);
+    } catch (err) {
+      this.failTemplate(err);
+    }
+  }
+
+  private failTemplate(err: unknown) {
+    if (this.sceneFailure) return;
+    this.sceneFailure = err instanceof TemplateFailure ? err : new TemplateFailure(String(err));
+    this.onTemplateFailure?.(this.sceneFailure);
+  }
+
+  /** The sandbox for the plan's scene, started when first needed and kept while the scene, its settings and the frame stay the same. */
+  private sceneSandbox(): Promise<SceneSandbox | undefined> {
+    const plan = this.plan!;
+    if (!plan.scene || this.sceneFailure) return Promise.resolve(undefined);
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const key = JSON.stringify([plan.scene, plan.seed, plan.quality, size.x, size.y]);
+    if (this.sandbox?.key === key) return this.sandbox.ready;
+    this.closeSandbox();
+    const namespace = plan.scene.name.split('/')[0]!;
+    const template = templateCode.get(namespace);
+    if (template === undefined) {
+      this.failTemplate(new TemplateFailure(`the code of "${namespace}" is not installed`));
+      return Promise.resolve(undefined);
+    }
+    const assets = Object.fromEntries(Object.entries(template.assets).map(([path, bytes]) => [path, bytes.slice().buffer]));
+    const ready = SceneSandbox.open(
+      template.code,
+      { assets, scene: plan.scene.name, width: size.x, height: size.y, fov: plan.camera.verticalFovDeg, quality: plan.quality, params: plan.scene.params, seed: plan.seed, background: `#${BACKGROUND.toString(16).padStart(6, '0')}`, forceWebGL: this.backend === 'webgl2' },
+      (e) => this.failTemplate(e),
+    ).catch((err: unknown) => {
+      this.failTemplate(err);
+      return undefined;
+    });
+    this.sandbox = { key, ready };
+    return ready;
+  }
+
+  private closeSandbox() {
+    const old = this.sandbox;
+    this.sandbox = undefined;
+    void old?.ready.then((s) => s?.dispose());
+  }
+
+  /** A copy of a photo's image for the template's code: no larger than the frame needs. */
+  private async bitmapOf(photoId: string): Promise<ImageBitmap> {
+    const image = this.images.get(photoId);
+    if (!image) return createImageBitmap(new ImageData(new Uint8ClampedArray([11, 13, 18, 255]), 1, 1));
+    const { width, height } = image instanceof HTMLImageElement ? { width: image.naturalWidth, height: image.naturalHeight } : image;
+    const most = Math.max(this.renderer.getSize(new THREE.Vector2()).x, this.renderer.getSize(new THREE.Vector2()).y) * 1.5;
+    const scale = Math.min(1, most / Math.max(width, height));
+    return createImageBitmap(image, scale < 1 ? { resizeWidth: Math.round(width * scale), resizeHeight: Math.round(height * scale), resizeQuality: 'high' } : {});
   }
 
   get canvas(): HTMLCanvasElement | OffscreenCanvas {
@@ -575,6 +669,8 @@ export class KynepixRenderer {
   }
 
   dispose() {
+    this.closeSandbox();
+    this.overlay.dispose();
     this.clearTiles();
     this.effect.dispose();
     this.cloud.dispose();

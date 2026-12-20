@@ -68,6 +68,23 @@ export interface KynepixBridge {
     saved(path: string): SavedVideo;
     reveal(path: string): Promise<void>;
   };
+  /** Templates imported from files (specs/template-packages). Each is kept as its `.kxt` file. */
+  templates: {
+    list(): Promise<Uint8Array[]>;
+    save(id: string, kxt: Uint8Array): Promise<void>;
+    remove(id: string): Promise<void>;
+    /** Asks for a template file (.kxt, or its text form); null when the user cancels. */
+    pick(): Promise<{ name: string; bytes: Uint8Array } | null>;
+    /** Saves a template file where the user chooses; false when the user cancels. */
+    saveAs(fileName: string, bytes: Uint8Array): Promise<boolean>;
+    /**
+     * Development mode, where the app can watch a folder (the desktop app): asks for a template's folder,
+     * then calls back with its files now and whenever they change. Resolves with the folder, or null when cancelled.
+     */
+    develop?(onFiles: (files: Record<string, Uint8Array>) => void): Promise<string | null>;
+    /** Stops watching the folder of development mode. */
+    stopDeveloping?(): Promise<void>;
+  };
   /** Registers the handler the app runs before the window closes or the page is hidden (flushes autosave). */
   onBeforeClose(handler: () => Promise<void>): void;
 }

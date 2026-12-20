@@ -9,13 +9,20 @@
       "@kynepix/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./sandbox-plugin": {
+      "types": "./sandbox-plugin.d.mts",
+      "default": "./sandbox-plugin.mjs"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "sandbox-plugin.mjs",
+    "sandbox-plugin.d.mts",
+    "src/sandbox"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json --emitDeclarationOnly && esbuild src/index.ts --bundle --format=esm --platform=neutral --target=es2022 --sourcemap --external:three --external:three/webgpu --external:@kynepix/core --external:mediabunny --external:@mediabunny/aac-encoder --outfile=dist/index.js",
+    "build": "tsc -p tsconfig.build.json --emitDeclarationOnly && esbuild src/index.ts --bundle --format=esm --platform=neutral --target=es2022 --sourcemap --external:three --external:three/webgpu --external:@kynepix/core --external:virtual:kynepix-sandbox --external:mediabunny --external:@mediabunny/aac-encoder --outfile=dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests"
   },

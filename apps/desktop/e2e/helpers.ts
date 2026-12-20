@@ -45,7 +45,7 @@ export async function launch(env: Env, extra: Record<string, string> = {}): Prom
 }
 
 /** Scripts the answer of the next file dialog of a kind. */
-export function answer(env: Env, kind: 'photos' | 'folder' | 'music' | 'save' | 'replace', value: unknown) {
+export function answer(env: Env, kind: 'photos' | 'folder' | 'music' | 'save' | 'replace' | 'template' | 'save-template', value: unknown) {
   writeFileSync(path.join(env.dialogs, `${kind}.json`), JSON.stringify(value));
 }
 

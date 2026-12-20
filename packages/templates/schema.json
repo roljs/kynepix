@@ -586,6 +586,47 @@
             "orbit"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "scene"
+            },
+            "scene": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z0-9]+(-[a-z0-9]+)*\\/[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "params": {
+              "default": {},
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "scene",
+            "params"
+          ],
+          "additionalProperties": false
         }
       ]
     },
@@ -1359,6 +1400,11 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
               }
             },
             "required": [
@@ -1416,6 +1462,11 @@
               "path": {
                 "type": "string",
                 "minLength": 1
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
               }
             },
             "required": [
@@ -1430,8 +1481,134 @@
               "path"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "switch"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "default": {
+                "type": "boolean"
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "label",
+              "default",
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "color"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "default": {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "label",
+              "default",
+              "path"
+            ],
+            "additionalProperties": false
           }
         ]
+      }
+    },
+    "sounds": {
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^assets\\/[A-Za-z0-9._/-]+$"
+          },
+          "on": {
+            "type": "string",
+            "enum": [
+              "video-start",
+              "move-start",
+              "move-end",
+              "hold-start",
+              "beat"
+            ]
+          },
+          "offset": {
+            "default": 0,
+            "type": "number",
+            "minimum": -3,
+            "maximum": 3
+          },
+          "gain": {
+            "default": 0.6,
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "every": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        },
+        "required": [
+          "file",
+          "on",
+          "offset",
+          "gain",
+          "every"
+        ],
+        "additionalProperties": false
       }
     }
   },

@@ -10,7 +10,7 @@ import { analyse, decodeMusic, MusicDecodeError, type LoadedMusic } from '../lib
 import { decodePhoto, PhotoDecodeError, projectThumbnail, type DecodedPhoto } from '../lib/photos';
 import { useAutosavedProject } from '../lib/session';
 import { plainSlide, SLIDE_KINDS, slidePictures } from '../lib/slides';
-import { templateById } from '../lib/templates';
+import { importedTemplate, templateById, useTemplateVersion } from '../lib/templates';
 import { PacePanel } from './PacePanel';
 import { PhotosPanel } from './PhotosPanel';
 import { PreviewExportScreen, type Showing } from './PreviewExportScreen';
@@ -234,7 +234,10 @@ export function Editor({ initial, onClose, onNew }: Props) {
     setMusicMessage(null);
   };
 
+  useTemplateVersion();
   const template = templateById(project.templateId);
+  // Templates with code of their own start lighter on a phone (specs/template-packages: Import).
+  const quality = bridge.host.smallDevice && importedTemplate(project.templateId)?.pkg.code ? 'low' : QUALITY;
   const analysis = project.music ? cachedAnalysis(project) : undefined;
   const blocker = generationBlocker(project.photos.length);
   const settings = template && project.templateSettings?.[template.id];
@@ -242,10 +245,11 @@ export function Editor({ initial, onClose, onNew }: Props) {
   const needsAnalysis = (fits || reacts) && !analysis;
   const planResult = useMemo(() => {
     if (!template || blocker || needsAnalysis) return undefined;
-    return generatePlan(template, planInputsFor(project, analysis, QUALITY), settings);
+    return generatePlan(template, planInputsFor(project, analysis, quality), settings);
     // The plan depends only on these parts of the project.
   }, [
     template,
+    quality,
     settings,
     blocker,
     analysis,
@@ -331,7 +335,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
           onShow={setShowing}
           update={update}
           planResult={planResult}
-          blocker={blocker ?? (!template ? 'Choose a template.' : needsAnalysis ? 'Analysing the music…' : null)}
+          blocker={blocker ?? (!template ? 'This project’s template is not on this device. Add it, or choose another.' : needsAnalysis ? 'Analysing the music…' : null)}
           exportBlocker={exportBlocker}
           onExporting={setExporting}
           images={images}
@@ -364,7 +368,11 @@ export function Editor({ initial, onClose, onNew }: Props) {
             project={project}
             locked={exporting}
             onSelect={(t) => {
-              if (t.id !== project.templateId) update((p) => ({ ...p, templateId: t.id, templateVersion: t.version }));
+              if (t.id !== project.templateId) {
+                const entry = importedTemplate(t.id);
+                const from = entry && { name: entry.pkg.manifest.name, author: entry.pkg.manifest.author.name };
+                update((p) => ({ ...p, templateId: t.id, templateVersion: t.version, templateHash: entry?.hash || undefined, templateFrom: from || undefined }));
+              }
               setShowing('template');
             }}
             onSettings={(t, values) =>
@@ -375,6 +383,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
                 return { ...p, templateSettings };
               })
             }
+            onSounds={(templateSounds) => update((p) => ({ ...p, templateSounds }))}
           />
           <SlidesPanel
             project={project}
