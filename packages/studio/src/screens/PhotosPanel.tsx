@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import type { PhotoOrder, Project, ProjectPhoto } from '@kynepix/core';
-import { fileName, generationBlocker, MAX_PHOTOS, MIN_PHOTOS } from '../../shared/importRules';
+import { fileName, generationBlocker, MAX_PHOTOS, MIN_PHOTOS } from '../importRules';
 import { Icon } from '../components/icons';
+import { bridge } from '../lib/bridge';
 import type { PhotoEntry } from './Editor';
 
 interface Props {
@@ -22,6 +24,8 @@ interface Props {
 export type ChosenOrder = Exclude<PhotoOrder, 'sequence'>;
 
 export function PhotosPanel({ project, photos, messages, missing, busy, locked, onAddFiles, onAddFolder, onRemove, onPin, onRelink, onOrder }: Props) {
+  /** The photo whose buttons are shown by a tap. */
+  const [tapped, setTapped] = useState<string | null>(null);
   const undated = project.photoOrder === 'date-taken' && !busy ? project.photos.filter((p) => p.takenAt === undefined && photos.get(p.id)?.status === 'ready').length : 0;
   const blocker = generationBlocker(project.photos.length);
   const cannotAdd = locked || !!busy || project.photos.length >= MAX_PHOTOS;
@@ -39,9 +43,11 @@ export function PhotosPanel({ project, photos, messages, missing, busy, locked, 
         <button className="add" disabled={cannotAdd} onClick={() => void onAddFiles()}>
           <Icon name="plus" /> Add photos…
         </button>
-        <button disabled={cannotAdd} onClick={() => void onAddFolder()}>
-          <Icon name="folder" /> Add a folder…
-        </button>
+        {bridge.host.folders && (
+          <button disabled={cannotAdd} onClick={() => void onAddFolder()}>
+            <Icon name="folder" /> Add a folder…
+          </button>
+        )}
       </div>
       <p className="hint">
         JPEG, PNG or HEIC, {MIN_PHOTOS} to {MAX_PHOTOS} photos. Your originals are never changed.
@@ -66,7 +72,8 @@ export function PhotosPanel({ project, photos, messages, missing, busy, locked, 
       {missing.length > 0 && (
         <div className="message error" data-testid="missing-files" role="alert">
           <p>
-            {missing.length} photo{missing.length === 1 ? ' is' : 's are'} missing from {missing.length === 1 ? 'its' : 'their'} original place:
+            {missing.length} photo{missing.length === 1 ? ' is' : 's are'}{' '}
+            {bridge.host.kind === 'web' ? 'no longer in the browser’s storage' : `missing from ${missing.length === 1 ? 'its' : 'their'} original place`}:
           </p>
           <ul>
             {missing.map((p) => (
@@ -75,7 +82,7 @@ export function PhotosPanel({ project, photos, messages, missing, busy, locked, 
           </ul>
           <div className="toolbar">
             <button className="primary" onClick={onRelink}>
-              Locate folder…
+              {bridge.host.folders ? 'Locate folder…' : 'Choose them again…'}
             </button>
             <button onClick={() => onRemove(missing.map((p) => p.id))}>Remove missing photos</button>
           </div>
@@ -107,7 +114,7 @@ export function PhotosPanel({ project, photos, messages, missing, busy, locked, 
             const e = photos.get(p.id);
             const name = fileName(p.path);
             return (
-              <li key={p.id} className={`photo ${e?.status ?? 'loading'}`} title={name} data-width={p.width} data-height={p.height} data-name={name}>
+              <li key={p.id} className={`photo ${e?.status ?? 'loading'}`} title={name} data-width={p.width} data-height={p.height} data-name={name} data-tapped={tapped === p.id} onClick={() => setTapped(tapped === p.id ? null : p.id)}>
                 {e?.status === 'ready' ? (
                   <img src={e.photo.thumbUrl} alt={name} />
                 ) : (

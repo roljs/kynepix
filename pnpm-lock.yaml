@@ -38,21 +38,12 @@ importers:
       '@kynepix/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@kynepix/renderer-three':
+      '@kynepix/studio':
         specifier: workspace:*
-        version: link:../../packages/renderer-three
-      '@kynepix/templates':
-        specifier: workspace:*
-        version: link:../../packages/templates
+        version: link:../../packages/studio
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8
-      '@types/react':
-        specifier: ^19.3.4
-        version: 19.3.4
-      '@types/react-dom':
-        specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0))
@@ -65,24 +56,27 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
-      libheif-js:
-        specifier: ^1.23.7
-        version: 1.23.7
-      mediabunny:
-        specifier: ^1.66.8
-        version: 1.66.8
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.3.1
-        version: 19.3.1(react@19.3.1)
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@22.20.8)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0))
+
+  apps/web:
+    devDependencies:
+      '@kynepix/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@kynepix/studio':
+        specifier: workspace:*
+        version: link:../../packages/studio
+      '@vitejs/plugin-react':
+        specifier: ^6.3.1
+        version: 6.3.1(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)
 
   packages/core:
     dependencies:
@@ -127,6 +121,43 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+
+  packages/studio:
+    dependencies:
+      '@kynepix/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kynepix/renderer-three':
+        specifier: workspace:*
+        version: link:../renderer-three
+      '@kynepix/templates':
+        specifier: workspace:*
+        version: link:../templates
+      libheif-js:
+        specifier: ^1.23.7
+        version: 1.23.7
+      mediabunny:
+        specifier: ^1.66.8
+        version: 1.66.8
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.4)
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)
@@ -2720,6 +2751,11 @@ snapshots:
     dependencies:
       '@rolldown/pluginutils': 1.1.2
       vite: 8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)
+
+  '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))':
+    dependencies:
+      '@rolldown/pluginutils': 1.1.2
+      vite: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)
 
   '@vitest/expect@4.1.12':
     dependencies:

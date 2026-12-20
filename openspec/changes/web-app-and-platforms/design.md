@@ -5,12 +5,12 @@ The studio talks to files, projects and the export destination only through `Kyn
 ## Decisions
 
 ### 1. One studio, two bridges
-The interface moves to `packages/studio`. A host calls `startStudio(bridge, element)`. The desktop passes the preload bridge, the web app a bridge on browser APIs. *Alternative:* a separate web interface. Rejected: two studios would drift apart.
+The interface moves to `packages/studio`. A host puts its bridge at `window.kynepix` and calls `startStudio(element)`: the preload bridge on the desktop, one on browser APIs in the web app. *Alternative:* a separate web interface. Rejected: two studios would drift apart.
 
-The bridge gets a `host` description for what differs: whether folders can be picked, what a small device is, the words for "this computer", and what can be done with a saved video.
+The bridge gets a `host` description for what differs: whether folders can be picked, what a small device is, and what can be done with a saved video.
 
 ### 2. Files are copied into the browser's storage
-Only Chromium can keep a handle to a file, and it asks for permission again on every visit. Copies work the same in every browser. Files are stored in IndexedDB as blobs, under a path `web:/<sha-256>/<name>`, so the same photo is stored once however many projects use it, and adding it twice is noticed. The app asks the browser to keep its storage when the first photos are added.
+Only Chromium can keep a handle to a file, and it asks for permission again on every visit. Copies work the same in every browser. Files are stored in IndexedDB as blobs, under a path `web:/<key>/<name>` whose key is a hash of the size and the first 64 KB,, so the same photo is stored once however many projects use it, and adding it twice is noticed. The app asks the browser to keep its storage when the first photos are added.
 
 A file is removed when the last project that uses it is deleted. Photos removed from a project are cleaned up at the next start, once they are a day old, so a second open tab never loses photos it is adding.
 
@@ -26,7 +26,7 @@ A small device is one whose main pointer is a finger and whose screen's short si
 The studio becomes one scrolling column with the video pinned at the top, and the sidebar becomes a bar at the bottom.
 
 ### 6. Mac
-electron-builder makes a disk image for each processor. Without a developer certificate the app gets an ad-hoc signature, which Apple processors need to run it at all; the user still has to allow it once. CI builds it on a GitHub Mac, copies it out of the disk image and runs the installed-app test. Mac minutes are expensive, so this runs when the desktop app or its packaging changes, not on every push.
+electron-builder makes a disk image for each processor. Without a developer certificate the app gets an ad-hoc signature, which Apple processors need to run it at all; the user still has to allow it once. A workflow of its own, `macos.yml`, builds it on a GitHub Mac, copies it out of the disk image and runs the installed-app test. Mac minutes are expensive, so this runs when the desktop app or its packaging changes, not on every push.
 
 ## Risks / Trade-offs
 

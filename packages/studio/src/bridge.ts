@@ -1,4 +1,5 @@
-// The typed bridge between the UI (renderer) and the main process.
+// What the studio needs from the app it runs in: the desktop app's main
+// process, or the browser.
 import type { Fingerprint, Project } from '@kynepix/core';
 
 export interface ProjectSummary {
@@ -21,8 +22,24 @@ export interface RelinkResult {
   found: Record<string, string>;
 }
 
+/** What differs between the places the studio runs in. */
+export interface Host {
+  kind: 'desktop' | 'web';
+  /** Folders can be chosen, not only files. */
+  folders: boolean;
+  /** A phone: draw lighter and keep smaller images (specs/scene-rendering: Lighter drawing on phones). */
+  smallDevice: boolean;
+}
+
+/** What became of an exported video, for the user. */
+export interface SavedVideo {
+  text: string;
+  /** Label of the button that calls `reveal`, if there is anything more to do with it. */
+  action: string | null;
+}
+
 export interface KynepixBridge {
-  platform: string;
+  host: Host;
   appVersion(): Promise<string>;
   pickPhotos(): Promise<string[]>;
   pickPhotoFolder(): Promise<FolderPick | null>;
@@ -47,8 +64,10 @@ export interface KynepixBridge {
     write(id: number, position: number, data: Uint8Array): Promise<void>;
     finish(id: number): Promise<string>;
     abort(id: number): Promise<void>;
+    /** Describes a finished export. */
+    saved(path: string): SavedVideo;
     reveal(path: string): Promise<void>;
   };
-  /** Registers the handler the app runs before the window closes (flushes autosave). */
+  /** Registers the handler the app runs before the window closes or the page is hidden (flushes autosave). */
   onBeforeClose(handler: () => Promise<void>): void;
 }

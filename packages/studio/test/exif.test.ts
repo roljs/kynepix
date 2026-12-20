@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dateTaken } from '../../src/renderer/lib/exif';
-import { exif, jpeg, tiff } from '../fixtures/exif';
+import { dateTaken } from '../src/lib/exif';
+import { exif, jpeg, tiff } from './fixtures/exif';
 
 const png = (t: Uint8Array) => {
   const length = Buffer.alloc(4);
@@ -33,7 +33,7 @@ describe('date taken', () => {
     expect(dateTaken(jpeg(tiff({})))).toBeUndefined();
     expect(dateTaken(jpeg(tiff({ 0x9003: '2023:07:14 18:30:05' })).subarray(0, 40))).toBeUndefined();
     expect(dateTaken(new Uint8Array(0))).toBeUndefined();
-    const fixtures = path.resolve(import.meta.dirname, '../fixtures/photos');
+    const fixtures = path.resolve(import.meta.dirname, '../../../apps/desktop/test/fixtures/photos');
     for (const f of ['photo-01.jpg', 'corrupted.jpg', 'phone.heic', 'square.png']) expect(() => dateTaken(new Uint8Array(readFileSync(path.join(fixtures, f))))).not.toThrow();
   });
 });

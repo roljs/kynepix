@@ -1,5 +1,5 @@
 import { settingValue, templateAvailability, type Project, type SettingValues, type Template, type TemplateSetting } from '@kynepix/core';
-import { generationBlocker } from '../../shared/importRules';
+import { generationBlocker } from '../importRules';
 import { Icon, type IconName } from '../components/icons';
 import { Slider } from '../components/Slider';
 import { catalog } from '../lib/templates';

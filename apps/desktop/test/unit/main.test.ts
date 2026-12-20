@@ -6,7 +6,7 @@ import { createProject } from '@kynepix/core';
 import { ExportWriter } from '../../src/main/exportWriter';
 import { FileAccess, fingerprint, photosInFolder, relink } from '../../src/main/files';
 import { ProjectsStore } from '../../src/main/projectsStore';
-import { generationBlocker, planAdditions } from '../../src/shared/importRules';
+import { generationBlocker, planAdditions } from '@kynepix/studio/importRules';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../fixtures/photos');
 let tmp: string;

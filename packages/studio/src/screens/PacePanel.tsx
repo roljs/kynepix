@@ -2,6 +2,7 @@
 import { DEFAULT_HOLD_SECONDS, MAX_HOLD_SECONDS, MIN_HOLD_SECONDS, type MusicAnalysis, type Project, type ScenePlan } from '@kynepix/core';
 import { Icon } from '../components/icons';
 import { Slider } from '../components/Slider';
+import { bridge } from '../lib/bridge';
 import { formatTime } from '../lib/format';
 import type { MusicState } from './Editor';
 
@@ -85,7 +86,7 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
             )}
             {music.status === 'loading' && <span>Reading {music.name}…</span>}
             {music.status === 'analysing' && <span role="status">Finding the beat in {music.name}…</span>}
-            {music.status === 'missing' && <span>{music.name} is missing from its original place.</span>}
+            {music.status === 'missing' && <span>{music.name} {bridge.host.kind === 'web' ? 'is no longer in the browser’s storage.' : 'is missing from its original place.'}</span>}
             {music.status === 'error' && <span>{music.message}</span>}
             {music.status === 'ready' && (
               <>
@@ -111,7 +112,7 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
         <div className="toolbar">
           {music.status === 'missing' && (
             <button className="primary" onClick={onRelinkMusic}>
-              Locate folder…
+              {bridge.host.folders ? 'Locate folder…' : 'Choose it again…'}
             </button>
           )}
           <button onClick={onAddMusic} disabled={locked || music.status === 'loading' || music.status === 'analysing'}>

@@ -2,6 +2,7 @@
 // Animated template preview). Drawn, not bundled: simple numbered landscapes.
 import { applySettings, generatePlan, paramMidpoint, type AspectRatio, type ScenePlan, type SettingValues, type Template } from '@kynepix/core';
 import type { PhotoImage } from '@kynepix/renderer-three';
+import { QUALITY } from './bridge';
 
 const SHAPES = [
   [960, 640],
@@ -76,6 +77,6 @@ export function templateDemo(template: Template, aspect: AspectRatio, settings?:
   if (n > COUNT) return undefined;
   // Long enough for templates, and settings, with slow flights.
   const length = Math.max(n * 3, Math.ceil(n * HOLD + n * paramMidpoint(applySettings(template, settings).timing.move)));
-  const r = generatePlan(template, { photos: photos.slice(0, n), seed: 12, aspect, holdSeconds: HOLD, length }, settings);
+  const r = generatePlan(template, { photos: photos.slice(0, n), seed: 12, aspect, holdSeconds: HOLD, length, quality: QUALITY }, settings);
   return r.ok ? { plan: r.plan, images } : undefined;
 }

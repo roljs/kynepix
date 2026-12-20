@@ -27,7 +27,13 @@ nsis:
   perMachine: false
   artifactName: Kynepix-Setup-${version}.${ext}
 mac:
-  target: dmg
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  # No developer certificate: an ad-hoc signature, without which Apple processors refuse to run the app.
+  identity: '-'
+  hardenedRuntime: false
+  artifactName: Kynepix-${version}-${arch}.${ext}
   category: public.app-category.photography
 linux:
   target: AppImage

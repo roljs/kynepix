@@ -1,11 +1,12 @@
 // Photo decoding (specs/photo-import, design Decision 10). JPEG and PNG use
 // the browser's decoder with EXIF orientation applied; HEIC uses libheif in a
 // worker. Decoded photos are kept at a working size for the GPU.
-import { fileName, isHeicPath } from '../../shared/importRules';
+import { fileName, isHeicPath } from '../importRules';
+import { bridge } from './bridge';
 import { dateTaken } from './exif';
 
 /** Longest side of the decoded image kept for rendering. */
-export const WORKING_SIZE = 2048;
+export const WORKING_SIZE = bridge.host.smallDevice ? 1024 : 2048;
 export const THUMB_SIZE = 240;
 
 export interface DecodedPhoto {

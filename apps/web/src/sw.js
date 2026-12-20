@@ -1,0 +1,31 @@
+// Keeps the app's own files for offline use (specs/web-app: Works offline).
+// The build fills in the version and the files. A new version is used once
+// every open page of the old one is closed.
+const CACHE = `kynepix-${__VERSION__}`;
+const FILES = __FILES__;
+
+self.addEventListener('install', (e) => {
+  // 'reload': never store a copy the browser kept from an earlier version.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(names.filter((n) => n.startsWith('kynepix-') && n !== CACHE).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  const { request } = e;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const key = request.mode === 'navigate' ? './' : request;
+  e.respondWith(
+    caches
+      .open(CACHE)
+      .then((c) => c.match(key, { ignoreSearch: true, ignoreVary: true }))
+      .then((hit) => hit ?? fetch(request)),
+  );
+});

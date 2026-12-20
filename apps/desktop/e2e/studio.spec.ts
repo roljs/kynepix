@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { generatePlan, parseProject, planInputsFor, validateTemplate, type Project } from '@kynepix/core';
 import { readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { withDate } from '../test/fixtures/exif';
+import { withDate } from '../../../packages/studio/test/fixtures/exif';
 import { appDir, launch, makeEnv, newProjectWithPhotos, photoFolder, TWELVE, type Env } from './helpers';
 
 let env: Env;

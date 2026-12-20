@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cachedAnalysis, generatePlan, planInputsFor, type Project, type ProjectPhoto } from '@kynepix/core';
 import type { PhotoImage } from '@kynepix/renderer-three';
-import { fileName, generationBlocker, isAudioPath, planAdditions } from '../../shared/importRules';
+import { fileName, generationBlocker, isAudioPath, planAdditions } from '../importRules';
 import { Shell } from '../components/Shell';
-import { bridge, messageOf } from '../lib/bridge';
+import { bridge, messageOf, QUALITY } from '../lib/bridge';
 import { analyse, decodeMusic, MusicDecodeError, type LoadedMusic } from '../lib/music';
 import { decodePhoto, PhotoDecodeError, projectThumbnail, type DecodedPhoto } from '../lib/photos';
 import { useAutosavedProject } from '../lib/session';
@@ -200,7 +200,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
     }));
     for (const p of missing) if (found[p.id]) void loadPhoto({ ...p, path: found[p.id]! });
     if (found.__music__) void reloadMusic(found.__music__);
-    setPhotoMessages([`Found ${count} of ${missing.length} missing photos in ${r.folder}.`]);
+    setPhotoMessages([`Found ${count} of ${missing.length} missing photos${r.folder ? ` in ${r.folder}` : ''}.`]);
   };
 
   const addMusic = async () => {
@@ -233,7 +233,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
   const settings = template && project.templateSettings?.[template.id];
   const planResult = useMemo(() => {
     if (!template || blocker || (project.music && !analysis)) return undefined;
-    return generatePlan(template, planInputsFor(project, analysis), settings);
+    return generatePlan(template, planInputsFor(project, analysis, QUALITY), settings);
     // The plan depends only on these parts of the project.
   }, [
     template,

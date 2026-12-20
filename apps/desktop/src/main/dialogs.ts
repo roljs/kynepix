@@ -5,7 +5,7 @@
 import { dialog, type BrowserWindow } from 'electron';
 import { existsSync, promises as fs } from 'node:fs';
 import path from 'node:path';
-import { AUDIO_EXTENSIONS, PHOTO_EXTENSIONS } from '../shared/importRules';
+import { AUDIO_EXTENSIONS, PHOTO_EXTENSIONS } from '@kynepix/studio/importRules';
 
 export interface Dialogs {
   openPhotos(): Promise<string[]>;

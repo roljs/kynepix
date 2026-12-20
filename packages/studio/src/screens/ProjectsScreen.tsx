@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ProjectSummary } from '../../shared/bridge';
+import type { ProjectSummary } from '../bridge';
 import { Icon } from '../components/icons';
 import { Shell } from '../components/Shell';
 import { bridge, messageOf } from '../lib/bridge';
@@ -49,7 +49,7 @@ export function ProjectsScreen({ error: openError, onOpen, onCreate }: Props) {
         {projects?.length === 0 && (
           <section className="empty">
             <h3>Make your first video</h3>
-            <p>Choose some photos, pick a template and Kynepix flies a camera through them. Everything stays on this computer.</p>
+            <p>Choose some photos, pick a template and Kynepix flies a camera through them. Everything stays on this {bridge.host.kind === 'web' ? 'device' : 'computer'}.</p>
             <button className="primary" onClick={onCreate}>
               <Icon name="plus" /> Start a project
             </button>
@@ -82,7 +82,7 @@ export function ProjectsScreen({ error: openError, onOpen, onCreate }: Props) {
               </p>
               {confirmDelete === p.id ? (
                 <div className="confirm" role="alert">
-                  <p>Delete “{p.name}”? Its photos and music stay where they are.</p>
+                  <p>Delete “{p.name}”? {bridge.host.kind === 'web' ? 'Your own photos and music files are not touched.' : 'Its photos and music stay where they are.'}</p>
                   <button className="danger" onClick={() => void act(() => bridge.projects.remove(p.id)).then(() => setConfirmDelete(null))}>
                     Delete project
                   </button>

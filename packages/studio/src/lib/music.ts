@@ -1,7 +1,7 @@
 // Music loading (specs/music-sync). The track is decoded on the device; its
 // analysis runs in a worker and is stored in the project.
 import type { MusicAnalysis } from '@kynepix/core';
-import { fileName } from '../../shared/importRules';
+import { fileName } from '../importRules';
 
 /** Sample rate used for export (AAC at 48 kHz). */
 export const MUSIC_RATE = 48000;

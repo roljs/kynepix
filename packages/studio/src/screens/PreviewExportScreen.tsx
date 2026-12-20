@@ -63,8 +63,8 @@ interface Props {
   onGoTo: (section: 'photos' | 'pace') => void;
 }
 
-/** The preview is drawn at its size on screen, up to a 1440p frame. */
-const PREVIEW_MAX_SHORT_SIDE = 1440;
+/** The preview is drawn at its size on screen, up to a 1440p frame (720p on a phone). */
+const PREVIEW_MAX_SHORT_SIDE = bridge.host.smallDevice ? 720 : 1440;
 const ASPECT_LABEL: Record<AspectRatio, string> = { '16:9': 'Landscape 16:9', '9:16': 'Portrait 9:16', '1:1': 'Square 1:1' };
 
 /** Measured once per session: how fast this device exports. */
@@ -83,7 +83,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
   const [playing, setPlaying] = useState(false);
   const [presets, setPresets] = useState<PresetStatus[] | null>(null);
   const [exporting, setExporting] = useState<{ progress?: ExportProgress; controller: AbortController } | null>(null);
-  const [exportMessage, setExportMessage] = useState<{ kind: 'done' | 'error' | 'info'; text: string; path?: string } | null>(null);
+  const [exportMessage, setExportMessage] = useState<{ kind: 'done' | 'error' | 'info'; text: string; path?: string; action?: string | null } | null>(null);
 
   const plan = planResult?.ok ? planResult.plan : undefined;
   const aspect = project.aspect;
@@ -257,8 +257,10 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
       setExportMessage({ kind: 'info', text: 'Export cancelled: no file was chosen.' });
       return;
     }
-    const folder = destination.replace(/[\\/][^\\/]*$/, '');
-    update((p) => ({ ...p, export: { ...p.export, lastFolder: folder } }));
+    if (bridge.host.kind === 'desktop') {
+      const folder = destination.replace(/[\\/][^\\/]*$/, '');
+      update((p) => ({ ...p, export: { ...p.export, lastFolder: folder } }));
+    }
     const controller = new AbortController();
     setExporting({ controller });
     onExporting(true);
@@ -272,7 +274,8 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
         signal: controller.signal,
         onProgress: (progress) => setExporting({ controller, progress }),
       });
-      setExportMessage({ kind: 'done', text: `Saved ${path}`, path });
+      const { text, action } = bridge.export.saved(path);
+      setExportMessage({ kind: 'done', text, path, action });
     } catch (err) {
       if (err instanceof ExportCancelledError) setExportMessage({ kind: 'info', text: 'Export cancelled. No file was saved.' });
       else setExportMessage({ kind: 'error', text: `Export failed. ${messageOf(err)}` });
@@ -491,7 +494,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
         {exportMessage && (
           <div className={`message ${exportMessage.kind === 'error' ? 'error' : ''}`} data-testid="export-message" role={exportMessage.kind === 'error' ? 'alert' : 'status'}>
             <p>{exportMessage.text}</p>
-            {exportMessage.path && <button onClick={() => void bridge.export.reveal(exportMessage.path!)}>Show in folder</button>}
+            {exportMessage.path && exportMessage.action && <button onClick={() => void bridge.export.reveal(exportMessage.path!)}>{exportMessage.action}</button>}
           </div>
         )}
       </div>
