@@ -13,6 +13,8 @@ const cases: Options[] = [
   { template: 'kinetic-mosaic' },
   { template: 'assembly-point' },
   { template: 'mobile' },
+  { template: 'mobile', musicSeconds: 110, reaction: { style: 'mix', strength: 2 } },
+  { template: 'collage-plane', musicSeconds: 110, reaction: { style: 'burst', strength: 2 } },
   { template: 'endless-stairs' },
   { template: 'infinite-zoom', settings: { direction: 'out' } },
   { template: 'infinite-zoom', settings: { size: 'pixel' } },

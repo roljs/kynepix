@@ -1,11 +1,12 @@
 // Runs an export into a file chosen by the user. Bytes stream to the main
 // process, which writes a temporary file and moves it into place only when
 // the export finishes (specs/video-export: Export progress and cancel).
-import { WorldSimulator, outputSize, type Project, type ScenePlan } from '@kynepix/core';
+import { isSlideId, musicGain, SLIDE_IDS, WorldSimulator, outputSize, type Project, type ScenePlan } from '@kynepix/core';
 import { exportVideo, FeaturedPhotos, heldPhotoSide, KynepixRenderer, type ExportProgress, type PhotoImage } from '@kynepix/renderer-three';
 import { StreamTarget, type StreamTargetChunk } from 'mediabunny';
 import { bridge } from './bridge';
 import { decodeBitmap, WORKING_SIZE } from './photos';
+import { slidePicture, slidePictures } from './slides';
 
 export interface ExportRequest {
   project: Project;
@@ -23,9 +24,12 @@ export async function runExport(r: ExportRequest): Promise<string> {
   canvas.width = width;
   canvas.height = height;
   const renderer = await KynepixRenderer.create({ canvas, width, height });
-  renderer.setPlan(r.plan, r.images);
+  // Drawn anew: the last edit may not have reached the preview yet.
+  const images = new Map([...r.images, ...(await slidePictures(r.project.slides, r.project.aspect))]);
+  renderer.setPlan(r.plan, images);
   const photos = new Map(r.project.photos.map((p) => [p.id, p]));
-  const featured = new FeaturedPhotos(r.plan, renderer, r.images, async (photoId) => {
+  const featured = new FeaturedPhotos(r.plan, renderer, images, async (photoId) => {
+    if (isSlideId(photoId)) return slidePicture(r.project.slides![photoId === SLIDE_IDS.opening ? 'opening' : 'closing']!, width, height);
     const photo = photos.get(photoId);
     const side = heldPhotoSide(r.plan, photoId, height);
     // A photo smaller than its place on screen gains nothing, unless its working image was scaled down.
@@ -45,6 +49,7 @@ export async function runExport(r: ExportRequest): Promise<string> {
       height,
       frameRate: r.project.export.frameRate,
       audio: r.music,
+      volume: (t) => musicGain(r.project.musicFade, r.plan.duration, t),
       target: new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 }),
       signal: r.signal,
       beforeFrame: (t) => featured.prepare(t),

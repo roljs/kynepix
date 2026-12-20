@@ -40,6 +40,8 @@ export interface ExportJob {
   frameRate: number;
   /** The music. It is cut to the video's length. */
   audio?: AudioBuffer;
+  /** The music's volume at time t, 0..1. */
+  volume?: (t: number) => number;
   target: Target;
   signal?: AbortSignal;
   onProgress?: (p: ExportProgress) => void;
@@ -86,6 +88,24 @@ export function trimAudio(buffer: AudioBuffer, durationSeconds: number): AudioBu
   return out;
 }
 
+/** Samples between the points at which the volume is worked out; in between it changes evenly. */
+const VOLUME_STEP = 256;
+
+/** Changes the loudness of a buffer over time, in place. */
+export function applyVolume(buffer: AudioBuffer, volume: (t: number) => number): AudioBuffer {
+  const points = Float32Array.from({ length: Math.ceil(buffer.length / VOLUME_STEP) + 1 }, (_, i) => volume((i * VOLUME_STEP) / buffer.sampleRate));
+  if (points.every((v) => v === 1)) return buffer;
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const d = buffer.getChannelData(ch);
+    for (let i = 0; i < d.length; i++) {
+      const k = Math.floor(i / VOLUME_STEP);
+      const u = i / VOLUME_STEP - k;
+      d[i]! *= points[k]! * (1 - u) + points[k + 1]! * u;
+    }
+  }
+  return buffer;
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function exportVideo(job: ExportJob): Promise<ExportResult> {
@@ -111,7 +131,7 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
   const started = performance.now();
   try {
     await output.start();
-    if (audio && job.audio) await audio.add(trimAudio(job.audio, duration));
+    if (audio && job.audio) await audio.add(applyVolume(trimAudio(job.audio, duration), job.volume ?? (() => 1)));
     for (let n = 0; n < frames; n++) {
       throwIfCancelled();
       const t = n / frameRate; // the exact frame time, never the wall clock

@@ -202,7 +202,10 @@ export class KynepixRenderer {
   private tiles: Tile[] = [];
   /** Textures of the images given to setPlan, kept while a later plan uses the same images. */
   private textures = new Map<PhotoImage, THREE.Texture>();
-  private boxes?: THREE.InstancedMesh;
+  private readonly parts = new Map<PartShape, { mesh: THREE.InstancedMesh; used: number }>();
+  /** The parts as they were last placed. */
+  private partsShown?: Box[];
+  private readonly partColors = new Map<string, THREE.Color>();
   private readonly boxColor = new THREE.Color(BOX_COLOR);
   private shadowReach = SHADOW_REACH;
   private plan?: ScenePlan;
@@ -443,41 +446,70 @@ export class KynepixRenderer {
     this.camera.rotateZ((c.roll * Math.PI) / 180);
   }
 
-  /** Draws the solid parts of the scene: a staircase's steps, a mobile's arms. */
+  /** Draws the solid parts of the scene: a staircase's steps, a machine's wheels. One set of copies for each kind of part. */
   private poseBoxes(boxes: Box[], shown: number) {
-    if (!this.boxes || this.boxes.count !== boxes.length) {
-      this.clearBoxes();
-      if (!boxes.length) return;
-      const material = new THREE.MeshLambertMaterial({ color: BOX_COLOR });
-      this.boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, boxes.length);
-      this.boxes.frustumCulled = false;
-      this.boxes.castShadow = this.boxes.receiveShadow = this.plan!.surface.shadows;
-      this.scene.add(this.boxes);
+    for (const part of this.parts.values()) part.mesh.visible = shown > 0 && part.used > 0;
+    if (shown <= 0) return; // nothing to see: keep what was there
+    if (this.partsShown !== boxes) {
+      this.partsShown = boxes;
+      const kinds = new Map<PartShape, Box[]>();
+      for (const b of boxes) {
+        const kind = b.shape ?? 'box';
+        const same = kinds.get(kind);
+        if (same) same.push(b);
+        else kinds.set(kind, [b]);
+      }
+      for (const part of this.parts.values()) part.used = 0;
+      for (const [kind, same] of kinds) this.placeParts(kind, same);
     }
-    const mesh = this.boxes;
-    const material = mesh.material as THREE.MeshLambertMaterial;
-    mesh.visible = shown > 0;
-    material.color.copy(this.boxColor).multiplyScalar(shown);
-    material.emissive.set(BACKGROUND).multiplyScalar(1 - shown);
-    if (mesh.userData.boxes === boxes) return;
-    mesh.userData.boxes = boxes;
+    for (const part of this.parts.values()) {
+      part.mesh.visible = part.used > 0;
+      const material = part.mesh.material as THREE.MeshLambertMaterial;
+      material.color.setScalar(shown);
+      material.emissive.set(BACKGROUND).multiplyScalar(1 - shown);
+    }
+  }
+
+  private placeParts(kind: PartShape, boxes: Box[]) {
+    let part = this.parts.get(kind);
+    if (part && part.mesh.instanceMatrix.count < boxes.length) {
+      this.removePart(kind);
+      part = undefined;
+    }
+    if (!part) {
+      const mesh = new THREE.InstancedMesh(partGeometry(kind), new THREE.MeshLambertMaterial(), boxes.length);
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = this.plan!.surface.shadows;
+      this.scene.add(mesh);
+      this.parts.set(kind, (part = { mesh, used: 0 }));
+    }
+    const { mesh } = part;
+    part.used = mesh.count = boxes.length;
     const m = new THREE.Matrix4();
     const shade = new THREE.Color();
     boxes.forEach((b, i) => {
       mesh.setMatrixAt(i, setMatrix(m, b.center, b.right, b.up, b.size));
-      mesh.setColorAt(i, shade.setScalar(b.shade ** 2.2));
+      mesh.setColorAt(i, shade.copy(this.colorOf(b.color)).multiplyScalar(b.shade ** 2.2));
     });
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
     mesh.instanceMatrix.needsUpdate = true;
   }
 
-  private clearBoxes() {
-    if (!this.boxes) return;
-    this.scene.remove(this.boxes);
-    this.boxes.geometry.dispose();
-    (this.boxes.material as THREE.Material).dispose();
-    this.boxes.dispose();
-    this.boxes = undefined;
+  private colorOf(hex: string | undefined): THREE.Color {
+    if (!hex) return this.boxColor;
+    let color = this.partColors.get(hex);
+    if (!color) this.partColors.set(hex, (color = new THREE.Color(hex)));
+    return color;
+  }
+
+  private removePart(kind: PartShape) {
+    const part = this.parts.get(kind);
+    if (!part) return;
+    this.parts.delete(kind);
+    this.scene.remove(part.mesh);
+    part.mesh.geometry.dispose();
+    (part.mesh.material as THREE.Material).dispose();
+    part.mesh.dispose();
   }
 
   /** Renders a world state and resolves once the GPU work is submitted. */
@@ -503,7 +535,8 @@ export class KynepixRenderer {
       this.disposeUnused(t.look.map.value as THREE.Texture);
       t.look.material.dispose();
     }
-    this.clearBoxes();
+    for (const kind of [...this.parts.keys()]) this.removePart(kind);
+    this.partsShown = undefined;
   }
 
   dispose() {
@@ -512,6 +545,17 @@ export class KynepixRenderer {
     this.textures.clear();
     this.renderer.dispose();
   }
+}
+
+type PartShape = NonNullable<Box['shape']>;
+
+/** A part of size 1. A ring's tube is thin, and its radius is 1. */
+function partGeometry(kind: PartShape): THREE.BufferGeometry {
+  if (kind === 'rod') return new THREE.CylinderGeometry(0.5, 0.5, 1, 8, 1);
+  if (kind === 'ball') return new THREE.SphereGeometry(0.5, 16, 10);
+  if (kind === 'ring') return new THREE.TorusGeometry(1, 0.035, 8, 64);
+  if (kind === 'hoop') return new THREE.TorusGeometry(1, 0.005, 6, 128);
+  return new THREE.BoxGeometry(1, 1, 1);
 }
 
 /** Places something by its centre, its right and up directions, and its size along right, up and right x up. */

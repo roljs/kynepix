@@ -132,7 +132,7 @@ describe('music sync', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.plan.duration).toBeCloseTo(45, 3);
-    expect(r.plan.music).toEqual({ used: true, beatSynced: false });
+    expect(r.plan.music).toMatchObject({ used: true, beatSynced: false });
     expect(r.plan.moves.every((m) => !m.onBeat)).toBe(true);
   });
 });

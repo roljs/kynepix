@@ -1,6 +1,6 @@
 // Rendering test harness. Builds a real Collage Plane plan with synthetic,
 // numbered photos and exposes hooks on `window.harness` for Playwright.
-import { centreCrop, generatePlan, validateTemplate, WorldSimulator, type AspectRatio, type ScenePlan, type SettingValues } from '@kynepix/core';
+import { centreCrop, generatePlan, validateTemplate, WorldSimulator, type AspectRatio, type Reaction, type ScenePlan, type SettingValues } from '@kynepix/core';
 import assemblyPoint from '@kynepix/templates/assembly-point.json';
 import collagePlane from '@kynepix/templates/collage-plane.json';
 import endlessStairs from '@kynepix/templates/endless-stairs.json';
@@ -72,6 +72,8 @@ interface InitOptions {
   length?: number;
   template?: keyof typeof TEMPLATES;
   settings?: SettingValues;
+  /** With music: how photos react to it. */
+  reaction?: Reaction;
   /** Plain grey photos instead of numbered cards. */
   blank?: boolean;
 }
@@ -141,9 +143,10 @@ async function init(opts: InitOptions = {}) {
       audio!.onerror = rej;
     });
     const beats = Array.from({ length: Math.floor(opts.musicSeconds * 2) }, (_, i) => i * 0.5);
-    music = { duration: audio.duration, beats, beatReliable: true, energy: [], energyRate: 10 };
+    const ranges = Array.from({ length: 6 }, (_, r) => Array.from({ length: Math.ceil(opts.musicSeconds! * 12.5) }, (_, i) => 0.5 + 0.5 * Math.sin(i * (0.5 + r * 0.37))));
+    music = { duration: audio.duration, beats, beatReliable: true, energy: [], energyRate: 10, levels: { rate: 12.5, ranges } };
   }
-  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: opts.length ?? 60, music }, opts.settings);
+  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: opts.length ?? 60, music, reaction: opts.reaction }, opts.settings);
   if (!r.ok) throw new Error('timing warning');
   plan = r.plan;
   sim = new WorldSimulator(plan);

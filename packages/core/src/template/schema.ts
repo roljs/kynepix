@@ -7,7 +7,7 @@
 import { z } from 'zod';
 
 /** The format version this build of the app writes and fully supports. */
-export const TEMPLATE_FORMAT_VERSION = '1.2.0';
+export const TEMPLATE_FORMAT_VERSION = '1.3.0';
 
 const semver = z.string().regex(/^\d+\.\d+\.\d+$/, 'must be a version like 1.0.0');
 
@@ -66,10 +66,12 @@ export const packedPlaneLayout = z.strictObject({
 
 export const mobileLayout = z.strictObject({
   kind: z.literal('mobile'),
-  /** Photos hanging from each mobile, at most. */
+  /** Photos hanging from each wheel, at most. */
   photosPerMobile: z.number().int().min(3).max(8),
-  /** How far mobiles and photos hang in front of each other, relative to a photo's height. */
+  /** How far wheels turn in front of each other, relative to a photo's height. */
   depth: z.number().min(0).max(2),
+  /** Colours of the frame, the spokes, the accents and the balls (default: all pale). */
+  colors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).length(4).optional(),
 });
 
 export const stairsLayout = z.strictObject({

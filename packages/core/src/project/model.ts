@@ -2,7 +2,8 @@
 // re-create a video. Photos and music are referenced in place, never copied.
 import { z } from 'zod';
 import { ANALYSIS_VERSION, type MusicAnalysis } from '../music/analyze';
-import type { AspectRatio, PlanInputs } from '../plan/types';
+import { MAX_FADE_SECONDS } from '../music/fade';
+import { REACTION_STYLES, type AspectRatio, type PhotoInfo, type PlanInputs } from '../plan/types';
 import { isSeed } from '../random/pcg';
 import type { RollState } from '../plan/reroll';
 
@@ -46,7 +47,53 @@ const analysisSchema = z.object({
   beatReliable: z.boolean(),
   energy: z.array(z.number()),
   energyRate: z.number().positive(),
+  levels: z.object({ rate: z.number().positive(), ranges: z.array(z.array(z.number())) }).optional(),
 });
+
+/** Fonts slides can use. The app brings them along. */
+export const SLIDE_FONTS = ['inter', 'playfair', 'cinzel', 'bebas', 'fredoka', 'caveat', 'pacifico', 'courier'] as const;
+export type SlideFont = (typeof SLIDE_FONTS)[number];
+/** Limits of a text's size, as a share of the video's short side. */
+export const MIN_TEXT_SIZE = 0.03;
+export const MAX_TEXT_SIZE = 0.3;
+
+const colour = z.string().regex(/^#[0-9a-f]{6}$/i);
+const slideTextSchema = z.strictObject({
+  text: z.string().max(300),
+  size: z.number().min(MIN_TEXT_SIZE).max(MAX_TEXT_SIZE),
+  /** Where its middle is, as a share of the frame's width and height. */
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+});
+export type SlideText = z.infer<typeof slideTextSchema>;
+
+export const slideSchema = z.strictObject({
+  /** Whether it is in the video. */
+  on: z.boolean(),
+  title: slideTextSchema,
+  subtitle: slideTextSchema,
+  background: colour,
+  color: colour,
+  font: z.enum(SLIDE_FONTS),
+});
+export type Slide = z.infer<typeof slideSchema>;
+export type SlideKind = 'opening' | 'closing';
+
+/** Ids of the slides among a plan's photos. */
+export const SLIDE_IDS: Record<SlideKind, string> = { opening: 'slide:opening', closing: 'slide:closing' };
+export const isSlideId = (id: string) => id === SLIDE_IDS.opening || id === SLIDE_IDS.closing;
+
+/** A new slide. */
+export function defaultSlide(kind: SlideKind, projectName: string): Slide {
+  return {
+    on: true,
+    title: { text: kind === 'opening' ? projectName.slice(0, 120) : 'The end', size: 0.14, x: 0.5, y: 0.44 },
+    subtitle: { text: kind === 'opening' ? 'A film in photos' : 'Thank you for watching', size: 0.055, x: 0.5, y: 0.62 },
+    background: '#14202b',
+    color: '#f6efe2',
+    font: 'playfair',
+  };
+}
 
 /** Limits and default for the time on each photo. */
 export const MIN_HOLD_SECONDS = 1;
@@ -87,6 +134,12 @@ export const projectSchema = z.strictObject({
       analysis: analysisSchema.optional(),
     })
     .optional(),
+  /** Title and outro slides. */
+  slides: z.strictObject({ opening: slideSchema.optional(), closing: slideSchema.optional() }).optional(),
+  /** Seconds the soundtrack fades. */
+  musicFade: z.strictObject({ in: z.number().min(0).max(MAX_FADE_SECONDS), out: z.number().min(0).max(MAX_FADE_SECONDS) }).optional(),
+  /** How the picture reacts to the sound. */
+  reaction: z.strictObject({ style: z.enum(REACTION_STYLES), strength: z.number().min(0).max(2) }).optional(),
   export: z.strictObject({
     resolution: z.enum(RESOLUTIONS),
     frameRate: z.union(FRAME_RATES.map((f) => z.literal(f)) as [z.ZodLiteral<24>, z.ZodLiteral<25>, z.ZodLiteral<30>, z.ZodLiteral<50>, z.ZodLiteral<60>]),
@@ -159,6 +212,11 @@ export function cachedAnalysis(project: Project): MusicAnalysis | undefined {
   return a && a.version === ANALYSIS_VERSION ? a : undefined;
 }
 
+/** A slide that is in the video, as the planner sees it: a picture in the video's shape. */
+function slideInfo(project: Project, kind: SlideKind): PhotoInfo | undefined {
+  return project.slides?.[kind]?.on ? { id: SLIDE_IDS[kind], ...outputSize('1080p', project.aspect) } : undefined;
+}
+
 /** Planner inputs for a project. `music` must be the project's current analysis when it has music. */
 export function planInputsFor(project: Project, music: MusicAnalysis | undefined, quality: PlanInputs['quality'] = 'high'): PlanInputs {
   const roll = rollStateOf(project);
@@ -170,6 +228,9 @@ export function planInputsFor(project: Project, music: MusicAnalysis | undefined
     length: project.length,
     holdSeconds: project.holdSeconds,
     music,
+    musicFade: project.musicFade,
+    reaction: project.reaction,
+    slides: { opening: slideInfo(project, 'opening'), closing: slideInfo(project, 'closing') },
     order: project.photoOrder,
     pinnedFirst: project.pinnedFirst,
     pinnedLast: project.pinnedLast,

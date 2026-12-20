@@ -52,7 +52,8 @@ export default defineConfig({
   plugins: [react(), webApp()],
   resolve: { conditions: ['@kynepix/source'] },
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  build: { target: 'es2022' },
+  // Every asset is a file of its own: the security policy refuses fonts written into the CSS.
+  build: { target: 'es2022', assetsInlineLimit: 0 },
   worker: { format: 'es' },
   server: { port: 5175, strictPort: true },
   preview: { port: 5175, strictPort: true },

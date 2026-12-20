@@ -2,6 +2,7 @@
 // -> a deterministic ScenePlan. Each concern draws from its own random stream:
 //   layout, order, timing, loops, surface from the project seed
 //   move/<i>, motion/<i>                  from the move's override seed, if any
+import { musicGain } from '../music/fade';
 import { stream } from '../random/pcg';
 import type { Template } from '../template/schema';
 import { applySettings, type SettingValues } from '../template/settings';
@@ -13,12 +14,13 @@ import { layoutNested } from './layout/nested';
 import { layoutPackedPlane } from './layout/packedPlane';
 import { layoutStage } from './layout/stage';
 import { layoutStairs } from './layout/stairs';
+import { placeOnMachine } from './machine';
 import { buildMusicTimeline, MUSIC_MIN_HOLD, pulsesOf } from './musicTiming';
 import { buildVisitOrder } from './order';
 import { resolveParam } from './params';
-import { buildTimeline, checkTiming, energyAt, planDuration, visitCount } from './timing';
+import { buildTimeline, checkTiming, energyAt, planDuration, SLIDE_MIN_HOLD, visitCount } from './timing';
 import { alongSheet } from './shape';
-import type { Flight, Move, MotionEvent, PhotoInfo, PlacedPhoto, PlanInputs, PlanResult, ScenePlan } from './types';
+import type { Flight, Machine, Move, MotionEvent, PhotoInfo, PlacedPhoto, PlanInputs, PlanResult, Reaction, ScenePlan, Visit } from './types';
 
 export const MIN_PHOTOS = 5;
 export const MAX_PHOTOS = 100;
@@ -71,17 +73,24 @@ function withHold(template: Template, { holdSeconds, music }: PlanInputs): Templ
 const PIXEL_GROWTH = 24;
 
 /** Generates the scene plan, or a timing warning when the video is too short and short holds were not allowed. */
-export function generatePlan(source: Template, inputs: PlanInputs, settings?: SettingValues): PlanResult {
-  const template = withHold(applySettings(source, settings), inputs);
-  const n = inputs.photos.length;
+export function generatePlan(source: Template, given: PlanInputs, settings?: SettingValues): PlanResult {
+  const template = withHold(applySettings(source, settings), given);
+  const n = given.photos.length;
   if (n < MIN_PHOTOS || n > MAX_PHOTOS) throw new RangeError(`a video needs ${MIN_PHOTOS} to ${MAX_PHOTOS} photos, got ${n}`);
   if (n < template.photoCount.min || n > template.photoCount.max) {
     throw new RangeError(`template "${template.id}" supports ${template.photoCount.min} to ${template.photoCount.max} photos, got ${n}`);
   }
-  if (new Set(inputs.photos.map((p) => p.id)).size !== n) throw new RangeError('photo ids must be unique');
+  // Slides are photos that are shown once, at the ends.
+  const { opening, closing } = given.slides ?? {};
+  const slides = [opening, closing].filter((s) => s !== undefined);
+  const inputs: PlanInputs = { ...given, photos: [...given.photos, ...slides] };
+  const total = n + slides.length;
+  if (new Set(inputs.photos.map((p) => p.id)).size !== total) throw new RangeError('photo ids must be unique');
+  const slideHolds = { ...(opening && { firstHold: SLIDE_MIN_HOLD }), ...(closing && { lastHold: SLIDE_MIN_HOLD }) };
+  const slideTime = slides.length * Math.max(0, SLIDE_MIN_HOLD - template.timing.minHold);
 
-  const duration = planDuration(template, n, inputs.length, inputs.music);
-  const warning = checkTiming(template, n, duration, Boolean(inputs.music));
+  const duration = planDuration(template, total, inputs.length, inputs.music, slideTime);
+  const warning = checkTiming(template, total, duration, Boolean(inputs.music), slideTime);
   if (warning && !inputs.allowShortHolds) return { ok: false, warning };
 
   const aspect = aspectValue(inputs.aspect);
@@ -95,16 +104,18 @@ export function generatePlan(source: Template, inputs: PlanInputs, settings?: Se
   };
   const paceAt = (i: number) => (loopsAt(i) ? LOOP_PACE : 1);
   const timingRng = stream(inputs.seed, 'timing');
-  const musical = inputs.music && buildMusicTimeline(template, n, inputs.music, timingRng, paceAt);
-  const visits = musical ? musical.slots.length : inputs.music ? n : visitCount(template, n, duration);
-  const orderWith = (adjacent: Layout['adjacent']) =>
-    buildVisitOrder(inputs.photos, visits, stream(inputs.seed, 'order'), {
+  const musical = inputs.music && buildMusicTimeline(template, total, inputs.music, timingRng, paceAt, slideHolds);
+  const visits = musical ? musical.slots.length : inputs.music ? total : visitCount(template, total, duration);
+  const orderWith = (adjacent: Layout['adjacent']) => {
+    const middle = buildVisitOrder(given.photos, visits - slides.length, stream(inputs.seed, 'order'), {
       order: inputs.order ?? choreo.order,
       pinnedFirst: inputs.pinnedFirst,
       pinnedLast: inputs.pinnedLast,
       adjacent,
       maxAdjacentFraction: choreo.maxAdjacentFraction,
     });
+    return [...(opening ? [opening.id] : []), ...middle, ...(closing ? [closing.id] : [])];
+  };
   const infoById = new Map(inputs.photos.map((p) => [p.id, p]));
   const alongRoute = ALONG_ROUTE.has(template.layout.kind);
   let order = alongRoute ? orderWith(undefined) : [];
@@ -120,6 +131,7 @@ export function generatePlan(source: Template, inputs: PlanInputs, settings?: Se
     buildTimeline(template, visits, duration, stream(inputs.seed, 'timing'), {
       music: inputs.music,
       allowShortHolds: inputs.allowShortHolds,
+      ...slideHolds,
       pace: Array.from({ length: visits - 1 }, (_, i) => paceAt(i)),
     });
 
@@ -129,22 +141,28 @@ export function generatePlan(source: Template, inputs: PlanInputs, settings?: Se
   const moveSeeds = { ...(inputs.moveSeeds ?? {}) };
 
   const tileIndex = new Map(layout.photos.map((p, i) => [p.photoId, i]));
-  const visitList = order.map((photoId, i) => {
+  const visitList = order.map((photoId, i): Visit => {
     const tile = alongRoute ? i : tileIndex.get(photoId)!;
     return { photoId, tile, distance: holdDistance(layout.photos[tile]!, aspect, choreo.holdFill), ...timeline.slots[i]! };
   });
+
+  // A machine runs on through the video, so each visit finds its photo somewhere else.
+  let { machine } = layout;
+  if (machine) machine = runMachine(template, machine, layout.photos, visitList, inputs.music);
+  const placeOf = (v: Visit): PlacedPhoto => ({ ...layout.photos[v.tile]!, ...v.place });
+  const reaction: Reaction = inputs.reaction ?? { style: 'lean', strength: 1 };
 
   const moves: Move[] = visitList.slice(1).map((visit, i) => {
     const prev = visitList[i]!;
     const moveSeed = moveSeeds[i] ?? inputs.seed;
     const rng = stream(moveSeed, `move/${i}`);
-    const from = layout.photos[prev.tile]!;
-    const to = layout.photos[visit.tile]!;
+    const from = placeOf(prev);
+    const to = placeOf(visit);
     const flight = planFlight(template, layout, from, to, infoById, prev.distance, visit.distance, loopsAt(i), rng);
     const beats = timeline.beats?.[i];
     const overshoot = resolveParam(choreo.flight.overshoot, rng);
     const motion = pickMotion(template, stream(moveSeed, `motion/${i}`), from.sheet, to.sheet, layout, energyAt(inputs.music, prev.holdEnd));
-    return { index: i, fromPhotoId: prev.photoId, toPhotoId: visit.photoId, start: prev.holdEnd, end: visit.holdStart, overshoot, flight, motion, onBeat: timeline.onBeat[i] ?? false, ...(beats ? { surge: { beats, amount: 0.25 + 0.4 * energyAt(inputs.music, prev.holdEnd) } } : {}) };
+    return { index: i, fromPhotoId: prev.photoId, toPhotoId: visit.photoId, start: prev.holdEnd, end: visit.holdStart, overshoot, flight, motion, onBeat: timeline.onBeat[i] ?? false, ...(beats ? { surge: { beats, amount: Math.min(0.9, (0.25 + 0.4 * energyAt(inputs.music, prev.holdEnd)) * reaction.strength) } } : {}) };
   });
 
   const fragments = template.layout.kind === 'packed-plane' ? template.layout.fragments : undefined;
@@ -167,15 +185,40 @@ export function generatePlan(source: Template, inputs: PlanInputs, settings?: Se
     world: layout.world,
     photos: layout.photos,
     boxes: layout.boxes ?? [],
-    mobiles: layout.mobiles ?? [],
+    ...(machine ? { machine } : {}),
     ...(fragments ? { fragments: { ...fragments, seed: inputs.seed } } : {}),
     ...(layout.pieces ? { pieces: layout.pieces } : {}),
     ...(layout.flock ? { flock: layout.flock } : {}),
     visits: visitList,
     moves,
-    music: { used: Boolean(inputs.music), beatSynced: Boolean(inputs.music?.beatReliable && timeline.onBeat.some(Boolean)), ...(inputs.music?.beatReliable ? { pulses: pulsesOf(inputs.music) } : {}) },
+    music: { used: Boolean(inputs.music), beatSynced: Boolean(inputs.music?.beatReliable && timeline.onBeat.some(Boolean)), ...(inputs.music ? soundOf(inputs.music, inputs.musicFade, reaction) : {}) },
   };
   return { ok: true, plan: roundDeep(plan) };
+}
+
+/** What the picture reacts to, quieter where the soundtrack fades. */
+function soundOf(music: NonNullable<PlanInputs['music']>, fade: PlanInputs['musicFade'], reaction: Reaction): Partial<ScenePlan['music']> {
+  const gain = (t: number) => musicGain(fade, music.duration, t);
+  const { levels } = music;
+  return {
+    reaction,
+    ...(music.beatReliable ? { pulses: pulsesOf(music).map(([t, s]): [number, number] => [t, s * gain(t)]) } : {}),
+    // Only where they are used: there are many.
+    ...(levels && (reaction.style === 'levels' || reaction.style === 'mix') ? { levels: { rate: levels.rate, ranges: levels.ranges.map((r) => r.map((x, i) => x * gain(i / levels.rate))) } } : {}),
+  };
+}
+
+/** Runs the machine during every move, faster when the music is louder, and notes where each visit finds its photo. */
+function runMachine(template: Template, machine: Machine, photos: PlacedPhoto[], visits: Visit[], music: PlanInputs['music']): Machine {
+  const { min, max } = template.motion.energyResponse;
+  let phase = 0;
+  const phases = visits.map((v, i) => {
+    const before = visits[i - 1];
+    if (before) phase += (v.holdStart - before.holdEnd) * (min + (max - min) * energyAt(music, before.holdEnd)) * (template.motion.intensity ?? 1);
+    v.place = placeOnMachine(machine, photos, v.tile, phase);
+    return phase;
+  });
+  return { ...machine, phases };
 }
 
 /** Chooses how the camera flies from one photo to the next. */

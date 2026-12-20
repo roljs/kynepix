@@ -47,7 +47,7 @@ JSON has no comments, so the notes follow the example.
 ```json
 {
   "$schema": "./schema.json",
-  "formatVersion": "1.2.0",
+  "formatVersion": "1.3.0",
   "id": "example-plane",
   "version": "1.0.0",
   "name": "Example Plane",
@@ -126,16 +126,16 @@ Notes on the example:
 | Section | Kinds | Fields |
 |---|---|---|
 | `layout` | `packed-plane` | `margin`, `maxCrop`, `rowHeightJitter`, `shape` (`flat`, `arc`, `cylinder`, `tunnel`, `sphere`, or choices), `depth`, `fragments` (`pieces`, `scatter`) |
-| | `mobile` | `photosPerMobile`, `depth` |
+| | `mobile` | `photosPerMobile` (photos on each wheel), `depth`, `colors` (four: frame, spokes, accents, balls) |
 | | `stairs` | `photosPerTurn`, `steepness`, `direction` (`up`, `down`), `gravity` (`steady`, `turning`) |
 | | `nested` | `scale` (a parameter, or `"pixel"`: each photo starts as one pixel of the one around it), `direction` (`in`, `out`), `twist` |
 | | `flock` | `creature` (`birds`, `fish`), `depth`, `schemes` (lists of four colours: back, belly, markings, and wingtips or tail), `photoColors` (0 to 1: how much the photos' main colours replace them) |
 | | `stage` | `pieces`, `style` (`flip`, `swirl`, `burst`, `ribbon`, or choices), `orbit` |
 | `choreography` | `shuffled-tour` | `order` (`shuffle`, `date-taken`, `date-modified`, `sequence`; the project's own order wins), `maxAdjacentFraction`, `holdFill`, `flight` (`pullBack`, `arcHeight`, `overshoot`, `roll`, and optionally `height`, `tilt`, `loops`) |
 | `motion` | | `palette`, `energyResponse`, `stiffness`, `damping`, `intensity` (multiplies every strength) |
-| `motion.palette[]` | `tilt`, `bend`, `ripple`, `warp`, `sway` (mobiles), `fly` (flocks), `none` | `weight`, `strength`, `frequency` (ripple, warp) |
+| `motion.palette[]` | `tilt`, `bend`, `ripple`, `warp`, `sway` (the machine of `mobile`), `fly` (flocks), `none` | `weight`, `strength`, `frequency` (ripple, warp) |
 
 New kinds arrive with new templates as minor format versions. Version 1.1 added
 shapes, depth, fragments, the `mobile`, `stairs` and `nested` layouts, `sway`
 and `none`, and settings. Version 1.2 added the `flock` and `stage` layouts, `fly`,
-and the `pixel` scale.
+and the `pixel` scale. Version 1.3 added `colors` to the `mobile` layout.

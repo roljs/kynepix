@@ -5,6 +5,7 @@ import {
   FRAME_RATES,
   RESOLUTIONS,
   WorldSimulator,
+  musicGain,
   outputSize,
   rerollMove,
   rerollVideo,
@@ -16,6 +17,7 @@ import {
   type PlanResult,
   type Project,
   type Resolution,
+  type SlideKind,
   type Template,
 } from '@kynepix/core';
 import {
@@ -59,6 +61,8 @@ interface Props {
   /** Tells the editor an export is running, so it keeps this screen (with its Cancel button) open. */
   onExporting: (running: boolean) => void;
   images: ReadonlyMap<string, PhotoImage>;
+  /** A slide to show, as it is being edited. */
+  peek: { kind: SlideKind } | null;
   music?: LoadedMusic;
   onGoTo: (section: 'photos' | 'pace') => void;
 }
@@ -70,7 +74,7 @@ const ASPECT_LABEL: Record<AspectRatio, string> = { '16:9': 'Landscape 16:9', '9
 /** Measured once per session: how fast this device exports. */
 let speedPromise: Promise<ExportSpeed | undefined> | undefined;
 
-export function PreviewExportScreen({ project, template, adding, showing: wanted, onShow, update, planResult, blocker, exportBlocker, onExporting, images, music, onGoTo }: Props) {
+export function PreviewExportScreen({ project, template, adding, showing: wanted, onShow, update, planResult, blocker, exportBlocker, onExporting, images, peek, music, onGoTo }: Props) {
   const areaRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -141,6 +145,13 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
     };
   }, []);
 
+  // The slide being edited, until the user goes elsewhere in the video.
+  const peeking = useRef<SlideKind | undefined>(undefined);
+  const timeOf = (kind: SlideKind, duration: number) => (kind === 'opening' ? 0 : duration);
+  const fade = project.musicFade;
+  const fadeRef = useRef(fade);
+  fadeRef.current = fade;
+
   // A new plan (or new photos) gives a new preview, at the same time if possible.
   const shownBefore = useRef(showing);
   useEffect(() => {
@@ -157,6 +168,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
     });
     const p: PreviewPlayer = new PreviewPlayer(renderer, new WorldSimulator(shownPlan), {
       audio: audioRef.current && shownMusic ? audioRef.current : undefined,
+      volume: (t) => musicGain(fadeRef.current, shownPlan.duration, t),
       beforeFrame: (t) => featured.prepare(t),
       onFrame: setTime,
       onEnded: () => {
@@ -166,7 +178,8 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
     });
     setPlayer(p);
     let left = false;
-    void p.seek(changedView ? 0 : Math.min(time, shownPlan.duration)).then(() => {
+    const there = showing === 'video' && peeking.current ? timeOf(peeking.current, shownPlan.duration) : undefined;
+    void p.seek(there ?? (changedView ? 0 : Math.min(time, shownPlan.duration))).then(() => {
       // Template previews play by themselves, unless the user prefers less motion.
       if (left || addingRef.current || showing !== 'template' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       setPlaying(true);
@@ -180,6 +193,15 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
     };
     // `time` is read once to keep the position; it must not recreate the player.
   }, [renderer, shownPlan, shownImages, shownMusic, showing]);
+
+  useEffect(() => {
+    peeking.current = peek?.kind;
+    if (!peek || !player || showing !== 'video') return;
+    player.pause();
+    setPlaying(false);
+    void player.seek(timeOf(peek.kind, player.duration));
+    // Once for each edit; a new player goes there by itself.
+  }, [peek]);
 
   // Playback waits while photos are added. A template preview then goes on, if there is still no video to show.
   const waiting = useRef<PreviewPlayer | null>(null);
@@ -238,6 +260,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
 
   const togglePlay = async () => {
     if (!player) return;
+    peeking.current = undefined;
     if (player.isPlaying) {
       player.pause();
       setPlaying(false);
@@ -372,6 +395,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
           disabled={!player || !shownPlan || !!exporting}
           onChange={(e) => {
             const t = Number(e.target.value);
+            peeking.current = undefined;
             setTime(t);
             void player?.seek(t);
           }}

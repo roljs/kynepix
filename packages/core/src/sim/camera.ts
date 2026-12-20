@@ -75,6 +75,9 @@ export function phaseOf(move: Move, t: number): number {
 const ramp = (a: number, b: number, x: number) => smoothstep(Math.min(1, Math.max(0, (x - a) / (b - a))));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
+/** A visit's photo, where it is at that visit. */
+const placed = (plan: ScenePlan, visit: Visit): PlacedPhoto => (visit.place ? { ...plan.photos[visit.tile]!, ...visit.place } : plan.photos[visit.tile]!);
+
 /** Height of the moving surface at a sheet position. */
 export type SurfaceHeight = (s: number, t: number) => number;
 
@@ -127,7 +130,7 @@ export class CameraTrack {
 
   /** In a hold: straight in front of the photo. */
   private hold(visit: Visit): CameraState {
-    const tile = this.plan.photos[visit.tile]!;
+    const tile = placed(this.plan, visit);
     const normal = cross(tile.right, tile.up);
     return {
       pose: { position: add(tile.center, normal, visit.distance), target: [...tile.center], up: [...tile.up], roll: 0, verticalFovDeg: VERTICAL_FOV_DEG },
@@ -159,8 +162,8 @@ export class CameraTrack {
     const { shape, maxLift, width, height } = this.plan.world;
     const va = this.plan.visits[move.index]!;
     const vb = this.plan.visits[move.index + 1]!;
-    const a = this.plan.photos[va.tile]!;
-    const b = this.plan.photos[vb.tile]!;
+    const a = placed(this.plan, va);
+    const b = placed(this.plan, vb);
     const e = this.eases[move.index]!(u);
     const k = smoothstep(u);
     const ds = alongSheet(shape, a.sheet[0], b.sheet[0], flight.longWay);

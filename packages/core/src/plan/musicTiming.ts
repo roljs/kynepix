@@ -32,23 +32,29 @@ function callOf(music: MusicTiming, i: number): number {
   return (music.accents?.[i] ?? 0.5) + 2 * Math.max(0, rise);
 }
 
+/** Shortest time the first and the last picture are shown, where they are slides. */
+export interface SlideHolds {
+  firstHold?: number;
+  lastHold?: number;
+}
+
 /**
  * Lays out the whole video from the music alone: how many photos are shown,
  * how long each stays, and when and how fast the camera moves. Undefined when
  * the song is too short to show every photo at any musical pace.
  */
-export function buildMusicTimeline(template: Template, photoCount: number, music: MusicTiming, rng: Rng, paceAt: (move: number) => number): Timeline | undefined {
+export function buildMusicTimeline(template: Template, photoCount: number, music: MusicTiming, rng: Rng, paceAt: (move: number) => number, slides: SlideHolds = {}): Timeline | undefined {
   // Drawn once, so that trying another tempo changes nothing else.
   const jitter = Array.from({ length: MAX_VISITS }, () => [rng.next(), rng.next()] as const);
   const calls = music.beatReliable ? music.beats.map((_, i) => callOf(music, i)) : [];
   for (let scale = 1; scale > 0.2; scale *= 0.93) {
-    const timeline = attempt(template, music, calls, jitter, paceAt, scale);
+    const timeline = attempt(template, music, calls, jitter, paceAt, scale, slides);
     if (timeline.slots.length >= photoCount) return timeline;
   }
   return undefined;
 }
 
-function attempt(template: Template, music: MusicTiming, calls: number[], jitter: ReadonlyArray<readonly [number, number]>, paceAt: (move: number) => number, scale: number): Timeline {
+function attempt(template: Template, music: MusicTiming, calls: number[], jitter: ReadonlyArray<readonly [number, number]>, paceAt: (move: number) => number, scale: number, slides: SlideHolds): Timeline {
   const { hold, move, minHold } = template.timing;
   const beats = music.beatReliable ? music.beats : [];
   const [slowHold, fastHold] = [paramMax(hold) * SLOW_HOLD, paramMin(hold) * FAST_HOLD];
@@ -61,13 +67,14 @@ function attempt(template: Template, music: MusicTiming, calls: number[], jitter
   for (let i = 0; i < jitter.length; i++) {
     const [jh, jm] = jitter[i]!;
     const energy = energyAfter(music, t, 3);
-    const wanted = Math.max(minHold, (slowHold + (fastHold - slowHold) * energy) * (0.85 + 0.3 * jh) * scale);
+    const floor = i === 0 ? Math.max(minHold, slides.firstHold ?? 0) : minHold;
+    const wanted = Math.max(floor, (slowHold + (fastHold - slowHold) * energy) * (0.85 + 0.3 * jh) * scale);
     let start = t + wanted;
     let startBeat = -1;
     if (beats.length) {
       const interval = (beats[beats.length - 1]! - beats[0]!) / Math.max(1, beats.length - 1);
       const reach = Math.max(1.6 * interval, 0.7);
-      while (next < beats.length && beats[next]! < t + minHold - 1e-6) next++;
+      while (next < beats.length && beats[next]! < t + floor - 1e-6) next++;
       let best = -Infinity;
       for (let k = next; k < beats.length && beats[k]! <= start + reach; k++) {
         const score = calls[k]! - 1.6 * (Math.abs(beats[k]! - start) / reach) ** 2;
@@ -93,7 +100,7 @@ function attempt(template: Template, music: MusicTiming, calls: number[], jitter
       if (span) end = Math.min(start + longest, Math.max(start + shortest, beats[startBeat + span]!));
     }
     // The last photo stays until the song ends.
-    if (end + minHold > music.duration) break;
+    if (end + Math.max(minHold, slides.lastHold ?? 0) > music.duration) break;
     slots.push({ holdStart: t, holdEnd: start });
     onBeat.push(startBeat >= 0);
     spans.push(span);

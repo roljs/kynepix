@@ -1,9 +1,9 @@
-// How photos themselves move: hanging from a mobile, nested in each other, or
+// How photos themselves move: hanging from a machine, nested in each other, or
 // in pieces. At every hold they are back at rest (specs/scene-planning).
-import { cross } from '../plan/shape';
 import type { Box, Move, PlacedPhoto, ScenePlan, Vec3 } from '../plan/types';
 import { curlOf, phaseOf, smoothstep, type Curl } from './camera';
 import { flockAt } from './flock';
+import { machineAt, machinePhase, type TileReaction } from './machine';
 import { swapPieces, type PieceState } from './pieces';
 
 export interface TileState {
@@ -22,33 +22,7 @@ export interface TileState {
   pixels?: { columns: number; rows: number; amount: number };
 }
 
-/** Thickness of a mobile's arms and strings. */
-const ARM = 0.05;
-const STRING = 0.014;
-
 const ramp = (u: number, length: number) => smoothstep(Math.min(1, Math.max(0, u / length)));
-
-/** Swing of part `i` of a mobile at phase u of a move: starts and ends at rest, dying away. */
-function swing(move: Move, i: number, u: number): number {
-  const envelope = Math.sin(Math.PI * u) ** 2;
-  // Parts swing at their own pace; the golden ratio keeps them out of step.
-  const phase = ((i * 0.618034) % 1) * 2 * Math.PI;
-  const seconds = u * (move.end - move.start);
-  return move.motion.strength * envelope * Math.sin(2 * Math.PI * (0.45 + 0.25 * ((i * 0.381966) % 1)) * seconds + phase);
-}
-
-const turned = (yaw: number): { right: Vec3; normal: Vec3 } => ({ right: [Math.cos(yaw), 0, -Math.sin(yaw)], normal: [Math.sin(yaw), 0, Math.cos(yaw)] });
-
-/** A thin box from a to b. */
-function rod(a: Vec3, b: Vec3, thickness: number): Box {
-  const d: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const length = Math.hypot(...d) || 1e-6;
-  const up: Vec3 = [d[0] / length, d[1] / length, d[2] / length];
-  let right = cross(up, Math.abs(up[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]);
-  const n = Math.hypot(...right);
-  right = [right[0] / n, right[1] / n, right[2] / n];
-  return { center: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], right, up, size: [thickness, length, thickness], shade: 0.85 };
-}
 
 /** A photo of a flat collage, carried along as the collage curls. */
 function curled(p: PlacedPhoto, { axis, curvature }: Curl): TileState {
@@ -76,11 +50,18 @@ export class TileSimulator {
   constructor(private readonly plan: ScenePlan) {
     const tiles = plan.photos.map((p) => ({ center: p.center, right: p.right, up: p.up, scale: 1, visible: true }));
     this.rest = { tiles, boxes: plan.boxes };
-    if (plan.mobiles.length) this.rest = this.hang(undefined, 0);
   }
 
-  /** flat: how much each photo has opened up, by tile. */
-  stateAt(t: number, flat: ReadonlyMap<number, number>): TilesState {
+  /** flat: how much each photo has opened up, by tile. react: how photos react to the sound. */
+  stateAt(t: number, flat: ReadonlyMap<number, number>, react?: TileReaction): TilesState {
+    const { plan } = this;
+    // What hangs from the machine is tied to the photos where they are, so it reacts with them.
+    if (plan.machine) return machineAt(plan, plan.machine, machinePhase(plan, plan.machine, t), flat, react);
+    const at = this.placed(t, flat);
+    return react ? { ...at, tiles: at.tiles.map((x, i) => react(x, i, 1 - (flat.get(i) ?? 0))) } : at;
+  }
+
+  private placed(t: number, flat: ReadonlyMap<number, number>): TilesState {
     const { plan } = this;
     const move = plan.moves.find((m) => t > m.start && t < m.end);
     if (plan.flock) {
@@ -92,8 +73,7 @@ export class TileSimulator {
     if (plan.world.kind === 'nested') return this.nest(move, t);
     const curl = move && curlOf(plan, move, phaseOf(move, t));
     if (curl) return { tiles: plan.photos.map((p) => curled(p, curl)), boxes: this.rest.boxes };
-    if (!move || !plan.mobiles.length) return this.rest;
-    return this.hang(move, phaseOf(move, t));
+    return this.rest;
   }
 
   /** The photo on screen, or the pieces of two photos on their way. */
@@ -114,50 +94,6 @@ export class TileSimulator {
       tiles[i] = { ...tiles[i]!, visible: true, pieces };
     }
     return { tiles, boxes: [] };
-  }
-
-  private hang(move: Move | undefined, u: number): TilesState {
-    const tiles = this.plan.photos.map((p) => ({ center: p.center, right: p.right, up: p.up, scale: 1, visible: true }));
-    const boxes: Box[] = [...this.plan.boxes];
-    let part = 0;
-    for (const mobile of this.plan.mobiles) {
-      let from = mobile.top;
-      // How far the arms above have carried this arm.
-      let shift: Vec3 = [0, 0, 0];
-      let yawAbove = 0;
-      for (const arm of mobile.arms) {
-        const yaw = yawAbove * 0.6 + (move ? swing(move, part++, u) * 0.9 : 0);
-        const pivot: Vec3 = [arm.pivot[0] + shift[0], arm.pivot[1], arm.pivot[2] + shift[2]];
-        const { right } = turned(yaw);
-        const end = (x: number): Vec3 => [pivot[0] + right[0] * x, pivot[1], pivot[2] + right[2] * x];
-        const hangPhoto = (index: number, x: number) => {
-          const p = this.plan.photos[index]!;
-          const hook = end(x);
-          const spin = move ? swing(move, part++, u) * 0.8 : 0;
-          const lean = move ? swing(move, part++, u) * 0.16 : 0;
-          const drop = p.center[1] - arm.pivot[1];
-          const c = Math.cos(lean);
-          const s = Math.sin(lean);
-          // Swings from its hook, sideways, and turns on its string.
-          const center: Vec3 = [hook[0] - s * drop, hook[1] + c * drop, hook[2]];
-          const face = turned(yaw * 0.5 + spin);
-          const up: Vec3 = [-s, c, 0];
-          const r = face.right;
-          const k = r[0] * up[0] + r[1] * up[1] + r[2] * up[2];
-          const flat: Vec3 = [r[0] - k * up[0], r[1] - k * up[1], r[2] - k * up[2]];
-          const n = Math.hypot(...flat);
-          tiles[index] = { center, right: [flat[0] / n, flat[1] / n, flat[2] / n], up, scale: 1, visible: true };
-          boxes.push(rod(hook, [center[0] + up[0] * (p.height / 2), center[1] + up[1] * (p.height / 2), center[2]], STRING));
-        };
-        boxes.push(rod(from, pivot, STRING), rod(end(arm.toPhoto), end(arm.toNext), ARM));
-        hangPhoto(arm.tile, arm.toPhoto);
-        if (arm.otherTile !== undefined) hangPhoto(arm.otherTile, arm.toNext);
-        from = end(arm.toNext);
-        shift = [from[0] - (arm.pivot[0] + arm.toNext), 0, from[2] - arm.pivot[2]];
-        yawAbove = yaw;
-      }
-    }
-    return { tiles, boxes };
   }
 
   /** Only the photo on screen, the one inside it and the one around it, sized relative to the outer one. */

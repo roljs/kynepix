@@ -10,10 +10,13 @@ export const MAX_LENGTH = 600;
 /** How much of a move's duration the music's energy decides; the rest is the seed's choice. */
 const ENERGY_SHARE = 0.7;
 
+/** Shortest time a slide is shown, in seconds: long enough to read two lines. */
+export const SLIDE_MIN_HOLD = 2.5;
+
 /** Video duration: the song's length with music, otherwise the user's length (default: the template's suggestion, or long enough to show every photo). */
-export function planDuration(template: Template, photoCount: number, length: number | undefined, music: MusicTiming | undefined): number {
+export function planDuration(template: Template, photoCount: number, length: number | undefined, music: MusicTiming | undefined, slideTime = 0): number {
   if (music) return music.duration;
-  const onePass = photoCount * template.timing.minHold + (photoCount - 1) * paramMidpoint(template.timing.move);
+  const onePass = photoCount * template.timing.minHold + (photoCount - 1) * paramMidpoint(template.timing.move) + slideTime;
   const requested = length ?? Math.max(template.timing.suggestedLength, onePass);
   return Math.min(MAX_LENGTH, Math.max(MIN_LENGTH, requested));
 }
@@ -24,8 +27,9 @@ export function neededDuration(template: Template, photoCount: number): number {
 }
 
 /** The warning shown when the duration cannot give every photo its minimum hold, or null when it can. */
-export function checkTiming(template: Template, photoCount: number, duration: number, hasMusic: boolean): TimingWarning | null {
-  const needed = neededDuration(template, photoCount);
+/** slideTime: seconds that slides need beyond a photo's minimum. */
+export function checkTiming(template: Template, photoCount: number, duration: number, hasMusic: boolean, slideTime = 0): TimingWarning | null {
+  const needed = neededDuration(template, photoCount) + slideTime;
   if (duration + 1e-9 >= needed) return null;
   return {
     kind: 'too-short-for-photos',
@@ -73,26 +77,29 @@ export function buildTimeline(
   visits: number,
   duration: number,
   rng: Rng,
-  options: { music?: MusicTiming; allowShortHolds?: boolean; /** How much longer than usual each move takes. */ pace?: number[] } = {},
+  options: { music?: MusicTiming; allowShortHolds?: boolean; /** How much longer than usual each move takes. */ pace?: number[]; /** Shortest first and last holds, if longer than the rest. */ firstHold?: number; lastHold?: number } = {},
 ): Timeline {
   const { minHold } = template.timing;
   let moves = Array.from({ length: visits - 1 }, () => resolveParam(template.timing.move, rng));
   const weights = Array.from({ length: visits }, () => Math.max(0.01, resolveParam(template.timing.hold, rng)));
 
   // Keep at least minHold for every hold, shortening moves if the sampled ones are too long.
-  const holdFloor = options.allowShortHolds ? Math.min(minHold, (duration * 0.5) / visits) : minHold;
+  const shortest = (hold: number) => (options.allowShortHolds ? Math.min(hold, (duration * 0.5) / visits) : hold);
+  const holdFloor = shortest(minHold);
+  const floors = weights.map((_, i) => shortest(Math.max(minHold, (i === 0 ? options.firstHold : i === visits - 1 ? options.lastHold : 0) ?? 0)));
+  const floorSum = floors.reduce((s, f) => s + f, 0);
   if (options.music && options.music.energy.length > 0) moves = followEnergy(template, moves, weights, duration, options.music);
   if (options.pace) moves = moves.map((m, i) => m * (options.pace![i] ?? 1));
   const movesTotal = moves.reduce((s, m) => s + m, 0);
-  const room = duration - visits * holdFloor;
+  const room = duration - floorSum;
   if (movesTotal > room) {
     const f = Math.max(0, room) / (movesTotal || 1);
     moves = moves.map((m) => m * f);
   }
   const holdsTotal = duration - moves.reduce((s, m) => s + m, 0);
-  const spare = Math.max(0, holdsTotal - visits * holdFloor);
+  const spare = Math.max(0, holdsTotal - floorSum);
   const weightSum = weights.reduce((s, w) => s + w, 0);
-  const holds = weights.map((w) => holdFloor + (w / weightSum) * spare);
+  const holds = weights.map((w, i) => floors[i]! + (w / weightSum) * spare);
 
   // Nominal timeline.
   const starts: number[] = []; // move start times

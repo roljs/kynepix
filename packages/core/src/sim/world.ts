@@ -1,7 +1,9 @@
 // The world state at any time: what the renderer draws (design Decision 2).
-import type { Box, ScenePlan } from '../plan/types';
+import { aspectValue } from '../plan/camera';
+import type { Box, ReactionStyle, ScenePlan } from '../plan/types';
 import { mix, type Frame } from '../plan/shape';
 import { CameraTrack, phaseOf, smoothstep, type CameraPose } from './camera';
+import { reactCamera, reactTile, reactionStyles } from './reaction';
 import { heightAt, movesSurface, SurfaceSimulator, type SurfaceState } from './surface';
 import { TileSimulator, type TileState } from './tiles';
 
@@ -54,30 +56,6 @@ export function focusAt(plan: ScenePlan, t: number): Focus {
   return focus(i, smoothstep(Math.min(1, Math.max(0, Math.min(since, left) / fade))));
 }
 
-/** How far the camera leans in on a strong beat, as a share of its distance: while a photo is held, and midway through a move. */
-const HOLD_PULSE = 0.018;
-const MOVE_PULSE = 0.09;
-/** How far it rolls on a strong beat midway through a move, in degrees. */
-const ROLL_PULSE = 1.6;
-/** A pulse swells and fades around its beat: seconds before it, and its time constant. */
-const PULSE_LEAD = 0.05;
-const PULSE_TIME = 0.07;
-
-/** How much the beats push at time t: 1 on a strong beat, 0 between beats. The sign of `side` changes with every beat. */
-export function pulseAt(plan: ScenePlan, t: number): { push: number; side: number } {
-  let push = 0;
-  let side = 0;
-  for (const [i, [beat, strength]] of (plan.music.pulses ?? []).entries()) {
-    const dt = t - beat + PULSE_LEAD;
-    if (dt <= 0) break;
-    if (dt > 1.2) continue;
-    const x = strength * (dt / PULSE_TIME) * Math.exp(1 - dt / PULSE_TIME);
-    push += x;
-    side += i % 2 ? x : -x;
-  }
-  return { push: Math.min(1, push), side: Math.max(-1, Math.min(1, side)) };
-}
-
 /** Share of a move in which a photo unbends before its hold, and bends again after it. */
 const FLATTEN = 0.4;
 
@@ -86,11 +64,14 @@ export class WorldSimulator {
   private readonly camera: CameraTrack;
   private readonly surface: SurfaceSimulator;
   private readonly tiles: TileSimulator;
+  /** How the picture reacts to the sound around each move. */
+  private readonly styles: ReactionStyle[];
 
   constructor(readonly plan: ScenePlan) {
     this.camera = new CameraTrack(plan);
     this.surface = new SurfaceSimulator(plan);
     this.tiles = new TileSimulator(plan);
+    this.styles = reactionStyles(plan);
   }
 
   stateAt(time: number): WorldState {
@@ -103,10 +84,11 @@ export class WorldSimulator {
     const focus = focusAt(plan, t);
     const u = move ? phaseOf(move, t) : 0;
     let camera = pose;
-    if (plan.music.pulses) {
-      const { push, side } = pulseAt(plan, t);
-      const midway = Math.sin(Math.PI * u) ** 2;
-      camera = { ...pose, position: mix(pose.position, pose.target, push * (HOLD_PULSE + (MOVE_PULSE - HOLD_PULSE) * midway)), roll: pose.roll + ROLL_PULSE * side * midway };
+    const style = this.styles[move?.index ?? this.nearestMove(t)] ?? 'lean';
+    const strength = plan.music.reaction?.strength ?? 0;
+    if (strength > 0) {
+      const { lean, roll } = reactCamera(plan, style, t, Math.sin(Math.PI * u) ** 2, aspectValue(plan.aspect));
+      camera = { ...pose, position: mix(pose.position, pose.target, lean), roll: pose.roll + roll };
     }
     let flat = [{ tile: focus.tile, amount: 1 }];
     if (move) {
@@ -118,7 +100,21 @@ export class WorldSimulator {
     }
     const open = new Map<number, number>();
     for (const f of flat) open.set(f.tile, Math.max(open.get(f.tile) ?? 0, f.amount));
-    const { tiles, boxes } = this.tiles.stateAt(t, open);
+    const { tiles, boxes } = this.tiles.stateAt(
+      t,
+      open,
+      // Nested photos must stay exactly inside each other.
+      strength > 0 && style !== 'lean' && plan.world.kind !== 'nested' ? (tile, i, free) => reactTile(plan, style, t, tile, i, pose.target, free * strength) : undefined,
+    );
     return { t, camera, light, surface, surfaceMoving, focus, tiles, flat, boxes };
+  }
+
+  /** In a hold: the move just made while it begins, and the one to come while it ends. */
+  private nearestMove(t: number): number {
+    const { moves, visits } = this.plan;
+    let i = 0;
+    while (i < visits.length - 1 && visits[i + 1]!.holdStart <= t) i++;
+    const v = visits[i]!;
+    return Math.min(moves.length - 1, Math.max(0, i > 0 && t < (v.holdStart + v.holdEnd) / 2 ? i - 1 : i));
   }
 }

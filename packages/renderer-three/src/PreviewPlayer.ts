@@ -9,6 +9,8 @@ import type { KynepixRenderer } from './KynepixRenderer';
 export interface PreviewOptions {
   /** The music, if any. Its playback position drives the preview. */
   audio?: HTMLMediaElement;
+  /** The music's volume at time t, 0..1. */
+  volume?: (t: number) => number;
   /** Called before each frame is drawn, to prepare the renderer for time `t`. */
   beforeFrame?: (t: number) => Promise<void>;
   /** Called with the current time after each rendered frame. */
@@ -70,6 +72,7 @@ export class PreviewPlayer {
     const audio = this.options.audio;
     if (audio) {
       audio.currentTime = this.pausedAt;
+      this.setVolume(this.pausedAt);
       await audio.play();
     }
     this.schedule();
@@ -122,6 +125,10 @@ export class PreviewPlayer {
     }
   }
 
+  private setVolume(t: number) {
+    if (this.options.audio && this.options.volume) this.options.audio.volume = Math.min(1, Math.max(0, this.options.volume(t)));
+  }
+
   private schedule() {
     this.frame = requestAnimationFrame(() => void this.tick());
   }
@@ -129,6 +136,7 @@ export class PreviewPlayer {
   private async tick() {
     if (!this.playing) return;
     const t = this.time;
+    this.setVolume(t);
     if (t >= this.duration) {
       this.pause();
       this.pausedAt = this.duration;

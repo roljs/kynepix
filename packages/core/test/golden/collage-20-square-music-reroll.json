@@ -732,7 +732,6 @@
   }
  ],
  "boxes": [],
- "mobiles": [],
  "visits": [
   {
    "photoId": "p015",
@@ -1649,6 +1648,10 @@
  "music": {
   "used": true,
   "beatSynced": true,
+  "reaction": {
+   "style": "lean",
+   "strength": 1
+  },
   "pulses": [
    [
     0,

@@ -21,4 +21,4 @@
 
 ## 5. Finish
 
-- [ ] 5.1 README, CI and the whole test suite
+- [x] 5.1 README, CI and the whole test suite

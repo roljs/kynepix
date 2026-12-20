@@ -1,6 +1,6 @@
 // The studio: an open project on one screen (specs/studio-interface).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cachedAnalysis, generatePlan, planInputsFor, type Project, type ProjectPhoto } from '@kynepix/core';
+import { cachedAnalysis, generatePlan, planInputsFor, SLIDE_IDS, type Project, type ProjectPhoto, type SlideKind } from '@kynepix/core';
 import type { PhotoImage } from '@kynepix/renderer-three';
 import { fileName, generationBlocker, isAudioPath, planAdditions } from '../importRules';
 import { Shell } from '../components/Shell';
@@ -8,10 +8,12 @@ import { bridge, messageOf, QUALITY } from '../lib/bridge';
 import { analyse, decodeMusic, MusicDecodeError, type LoadedMusic } from '../lib/music';
 import { decodePhoto, PhotoDecodeError, projectThumbnail, type DecodedPhoto } from '../lib/photos';
 import { useAutosavedProject } from '../lib/session';
+import { plainSlide, SLIDE_KINDS, slidePictures } from '../lib/slides';
 import { templateById } from '../lib/templates';
 import { PacePanel } from './PacePanel';
 import { PhotosPanel } from './PhotosPanel';
 import { PreviewExportScreen, type Showing } from './PreviewExportScreen';
+import { SlidesPanel } from './SlidesPanel';
 import { TemplatePanel } from './TemplatePanel';
 
 export type PhotoEntry = { status: 'loading' } | { status: 'ready'; photo: DecodedPhoto } | { status: 'missing' } | { status: 'error'; message: string };
@@ -39,6 +41,10 @@ export function Editor({ initial, onClose, onNew }: Props) {
   const [musicMessage, setMusicMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  /** The slides as pictures. */
+  const [slides, setSlides] = useState<ReadonlyMap<string, PhotoImage>>(new Map());
+  /** The slide being edited: the preview goes there. A new object for every edit. */
+  const [peek, setPeek] = useState<{ kind: SlideKind } | null>(null);
   /** The latest music load; older ones must not overwrite its result. */
   const musicLoad = useRef(0);
   const projectRef = useRef(project);
@@ -250,7 +256,21 @@ export function Editor({ initial, onClose, onNew }: Props) {
     project.pinnedLast,
     project.allowShortHolds,
     project.music,
+    project.musicFade,
+    project.reaction,
+    project.slides?.opening?.on,
+    project.slides?.closing?.on,
   ]);
+
+  // Drawn once the user pauses typing or dragging: a new picture restarts the preview.
+  useEffect(() => {
+    let left = false;
+    const timer = setTimeout(() => void slidePictures(project.slides, project.aspect).then((m) => !left && setSlides(m)), 250);
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
+  }, [project.slides, project.aspect]);
 
   // The same map as before unless one of the project's images changed: a new map restarts the preview.
   const imagesRef = useRef<ReadonlyMap<string, PhotoImage>>(new Map());
@@ -260,10 +280,15 @@ export function Editor({ initial, onClose, onNew }: Props) {
       const e = photos.get(id);
       if (e?.status === 'ready') m.set(id, e.photo.image);
     }
+    for (const kind of SLIDE_KINDS) {
+      // A slide just switched on shows its background until its text is drawn.
+      const slide = project.slides?.[kind];
+      if (slide?.on) m.set(SLIDE_IDS[kind], slides.get(SLIDE_IDS[kind]) ?? plainSlide(slide.background));
+    }
     const old = imagesRef.current;
     if (m.size === old.size && [...m].every(([id, image]) => old.get(id) === image)) return old;
     return (imagesRef.current = m);
-  }, [photos, project.photos]);
+  }, [photos, project.photos, slides, project.slides?.opening?.on, project.slides?.closing?.on]);
 
   // A video made now would show blank tiles or have no sound: wait, or say what to fix.
   const exportBlocker = (() => {
@@ -306,6 +331,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
           exportBlocker={exportBlocker}
           onExporting={setExporting}
           images={images}
+          peek={peek}
           music={music.status === 'ready' ? music.loaded : undefined}
           onGoTo={(section) => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' })}
         />
@@ -346,6 +372,14 @@ export function Editor({ initial, onClose, onNew }: Props) {
               })
             }
           />
+          <SlidesPanel
+            project={project}
+            locked={exporting}
+            onChange={(kind, slide) => {
+              change((p) => ({ ...p, slides: { ...p.slides, [kind]: slide } }));
+              setPeek(slide.on ? { kind } : null);
+            }}
+          />
           <PacePanel
             project={project}
             music={music}
@@ -357,6 +391,8 @@ export function Editor({ initial, onClose, onNew }: Props) {
             onRemoveMusic={removeMusic}
             onRelinkMusic={() => void relink()}
             onHold={(holdSeconds) => change((p) => ({ ...p, holdSeconds, allowShortHolds: false }))}
+            onFade={(musicFade) => change((p) => ({ ...p, musicFade }))}
+            onReaction={(reaction) => change((p) => ({ ...p, reaction }))}
             onLength={(length) => change((p) => ({ ...p, length }))}
           />
         </aside>

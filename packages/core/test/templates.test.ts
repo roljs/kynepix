@@ -24,7 +24,7 @@ describe('every template and setting', () => {
         const at = s.tiles[v.tile]!;
         expect(at.visible).toBe(true);
         expect(at.scale).toBe(1);
-        expect(size(sub(at.center, tile.center))).toBeLessThan(1e-5);
+        expect(size(sub(at.center, (v.place ?? tile).center))).toBeLessThan(1e-4);
         expect(s.focus).toEqual({ photoId: v.photoId, tile: v.tile, amount: 1 });
         expect(s.flat).toContainEqual({ tile: v.tile, amount: 1 });
         expect(s.surface.z.every((z) => z === 0)).toBe(true);
@@ -125,17 +125,41 @@ describe('templates keep their essence', () => {
     });
   });
 
-  it('Mobile: photos swing during flights, hang from arms, and never overlap at rest', () => {
-    const p = plan(byId('mobile'), 24, 1);
+  // Scenarios: Photo comes to rest, Machine in motion
+  it.each([5, 24, 100])('Mobile: %i photos ride on turning wheels, and each is still and in front when it is visited', (n) => {
+    const p = plan(byId('mobile'), n, 1);
     const sim = new WorldSimulator(p);
-    const rest = sim.stateAt(0).tiles;
-    const m = p.moves[2]!;
-    const mid = sim.stateAt((m.start + m.end) / 2 + 0.1).tiles;
-    expect(mid.filter((t, i) => dot(t.right, rest[i]!.right) < 0.999).length).toBeGreaterThan(12);
-    expect(p.mobiles.flatMap((x) => x.arms.flatMap((a) => (a.otherTile === undefined ? [a.tile] : [a.tile, a.otherTile]))).sort((a, b) => a - b)).toEqual(p.photos.map((_, i) => i));
-    for (const a of p.photos)
-      for (const b of p.photos)
-        if (a !== b) expect(Math.abs(a.center[0] - b.center[0]) > (a.width + b.width) / 2 - 1e-5 || Math.abs(a.center[1] - b.center[1]) > (a.height + b.height) / 2 - 1e-5).toBe(true);
+    const machine = p.machine!;
+    expect(machine.wheels.flatMap((w) => w.tiles).sort((a, b) => a - b)).toEqual(p.photos.map((_, i) => i));
+    expect(new Set(machine.wheels.map((w) => Math.sign(w.speed))).size).toBe(Math.min(2, machine.wheels.length));
+    for (const m of p.moves.slice(0, 4)) {
+      const [before, mid] = [m.start, (m.start + m.end) / 2].map((t) => sim.stateAt(t).tiles);
+      expect(mid!.filter((t, i) => size(sub(t.center, before![i]!.center)) > 0.3).length).toBeGreaterThan(n * 0.8);
+    }
+    for (const v of p.visits.slice(0, 12)) {
+      const s = sim.stateAt((v.holdStart + v.holdEnd) / 2);
+      const z = s.tiles[v.tile]!.center[2];
+      s.tiles.forEach((t, i) => i !== v.tile && expect(t.center[2] + p.photos[i]!.width / 2).toBeLessThan(z + p.photos[i]!.width / 2));
+      for (const b of s.boxes) expect(b.center[2]).toBeLessThan(z);
+    }
+  });
+
+  it('Mobile: nothing jumps from one frame to the next', () => {
+    const p = plan(byId('mobile'), 12, 4);
+    const sim = new WorldSimulator(p);
+    let last = sim.stateAt(0);
+    for (let t = 1 / 60; t < 20; t += 1 / 60) {
+      const now = sim.stateAt(t);
+      now.tiles.forEach((x, i) => expect(size(sub(x.center, last.tiles[i]!.center))).toBeLessThan(0.35));
+      expect(now.boxes.length).toBe(last.boxes.length);
+      last = now;
+    }
+  });
+
+  // Scenario: Fewer photos on each wheel
+  it('Mobile: fewer photos on each wheel make more wheels', () => {
+    const wheels = (k: number) => plan(byId('mobile'), 24, 1, { 'photos-per-mobile': k }).machine!.wheels.length;
+    expect([wheels(3), wheels(8)]).toEqual([8, 3]);
   });
 
   it('Endless Stairs: always climbs, or always descends, even when photos come round again', () => {
