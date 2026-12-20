@@ -34,7 +34,7 @@ for (const options of cases) {
       await window.harness.init({ photos: 24, length: 110, width: 160, height: 90, forceWebGL: true, ...o });
       const worst = { coverage: 1, t: 0 };
       // Point Cloud draws hundreds of thousands of particles, which takes minutes without a graphics card: fewer of its moves.
-      for (const m of window.harness.plan()!.moves.slice(0, o.template === 'point-cloud' ? 3 : 8)) {
+      for (const m of window.harness.plan()!.moves.slice(0, o?.template === 'point-cloud' ? 3 : 8)) {
         for (let t = m.start; t <= m.end; t += 1 / 15) {
           const { coverage } = await window.harness.renderAt(t);
           if (coverage < worst.coverage) Object.assign(worst, { coverage, t });
