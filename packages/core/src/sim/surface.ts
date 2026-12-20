@@ -72,6 +72,10 @@ function forceField(m: MotionEvent, grid: SurfaceGrid, u: number, x: number, y: 
       const d2 = ((x - m.origin[0]) ** 2 + (y - m.origin[1]) ** 2) / (radius * radius);
       return gain * envelope * m.polarity * Math.exp(-d2) * 1.5;
     }
+    case 'sway':
+    case 'fly':
+    case 'none':
+      return 0;
   }
 }
 
@@ -179,6 +183,9 @@ class MoveSimulation {
   }
 }
 
+/** Whether a move's motion deforms the surface at all. */
+export const movesSurface = (m: Move) => m.motion.strength > 0 && m.motion.kind !== 'sway' && m.motion.kind !== 'fly' && m.motion.kind !== 'none';
+
 /** Gives the surface state at any time of a plan. */
 export class SurfaceSimulator {
   readonly grid: SurfaceGrid;
@@ -194,7 +201,7 @@ export class SurfaceSimulator {
 
   stateAt(t: number): SurfaceState {
     const move = this.plan.moves.find((m) => t > m.start && t < m.end);
-    if (!move) return this.flat();
+    if (!move || !movesSurface(move)) return this.flat();
     const exact = (t - move.start) * SIM_RATE;
     const target = Math.floor(exact) + 1; // the fixed step just after t
     // Playing forward reuses the running simulation; going back restarts the move from rest.

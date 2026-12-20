@@ -116,7 +116,12 @@ export function registerIpc(s: MainServices) {
     const dir = folder ?? app.getPath('videos');
     let chosen = await s.dialogs.saveVideo(path.join(dir, `${safe}.mp4`));
     if (!chosen) return null;
-    if (!/\.mp4$/i.test(chosen)) chosen += '.mp4';
+    if (!/\.mp4$/i.test(chosen)) {
+      // The save dialog checked the name without the extension, so check the real one here.
+      chosen += '.mp4';
+      const [exists] = await existing([chosen]);
+      if (exists && !(await s.dialogs.confirmReplace(chosen))) return null;
+    }
     destinations.add(path.resolve(chosen));
     return chosen;
   });

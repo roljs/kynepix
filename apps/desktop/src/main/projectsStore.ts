@@ -18,12 +18,24 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 let tmpCounter = 0;
 
+/** Renames over an existing file. On Windows a virus scanner or the search index may hold it for a moment, so this tries again for about a second. */
+async function replace(from: string, to: string) {
+  for (let wait = 10; ; wait *= 2) {
+    try {
+      return await fs.rename(from, to);
+    } catch (err) {
+      if (wait > 640 || !['EPERM', 'EACCES', 'EBUSY'].includes((err as NodeJS.ErrnoException).code ?? '')) throw err;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
+
 async function writeAtomic(file: string, data: string | Uint8Array) {
   // A unique temporary name per write, so overlapping writes never share one.
   const tmp = `${file}.${process.pid}.${++tmpCounter}.tmp`;
   try {
     await fs.writeFile(tmp, data);
-    await fs.rename(tmp, file);
+    await replace(tmp, file);
   } catch (err) {
     await fs.rm(tmp, { force: true });
     throw err;
@@ -44,6 +56,11 @@ export class ProjectsStore {
       if (this.queues.get(id) === next) this.queues.delete(id);
     }).catch(() => undefined);
     return next;
+  }
+
+  /** Resolves when every write asked for so far has finished. */
+  async idle(): Promise<void> {
+    await Promise.allSettled(this.queues.values());
   }
 
   private dir(id: string): string {

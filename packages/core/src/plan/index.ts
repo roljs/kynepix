@@ -7,3 +7,8 @@ export * from './planner';
 export * from './reroll';
 export { layoutPackedPlane, COLLAGE_WIDTH } from './layout/packedPlane';
 export { centreCrop, type Crop } from './layout/fit';
+export { bendPoint, frameAt, pointAt, alongSheet, type Frame } from './shape';
+export { mainColors, parseColor, tintScheme, type Rgb } from './paint';
+export { creatureMesh, creaturePoint, type CreatureMesh } from './creature';
+export * from './musicTiming';
+export { piecesOf, MAX_SCATTER, type Piece } from './fragments';

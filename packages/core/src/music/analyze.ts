@@ -21,7 +21,7 @@ export interface MusicAnalysis extends MusicTiming {
   version: number;
 }
 
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2;
 
 const TARGET_RATE = 11025;
 const FRAME_RATE = 100; // onset frames per second
@@ -285,6 +285,7 @@ export function analyzeMusic(samples: Float32Array, sampleRate: number): MusicAn
   const { period, periodicity } = estimatePeriod(onset);
 
   let beats: number[] = [];
+  let accents: number[] = [];
   let confidence = 0;
   if (period > 0 && onset.length > period * 4) {
     const frames = trimWeakEdges(trackBeats(onset, period), onset);
@@ -293,6 +294,9 @@ export function analyzeMusic(samples: Float32Array, sampleRate: number): MusicAn
       data,
       rate,
     );
+    const strengths = frames.map((f) => Math.max(onset[f - 1] ?? 0, onset[f]!, onset[f + 1] ?? 0));
+    const strong = [...strengths].sort((a, b) => a - b)[Math.floor(0.95 * (strengths.length - 1))] || 1;
+    accents = strengths.map((s) => Math.round(Math.min(1, s / strong) * 1000) / 1000);
     const onBeat = frames.reduce((s, f) => s + Math.max(onset[f - 1] ?? 0, onset[f]!, onset[f + 1] ?? 0), 0) / Math.max(1, frames.length);
     const overall = onset.reduce((s, x) => s + x, 0) / onset.length || 1;
     const emphasis = Math.min(1, Math.max(0, (onBeat / overall - 1.5) / 3));
@@ -304,6 +308,7 @@ export function analyzeMusic(samples: Float32Array, sampleRate: number): MusicAn
     duration,
     tempo: beatReliable ? Math.round(((60 * FRAME_RATE) / period) * 10) / 10 : 0,
     beats: beatReliable ? beats.map((b) => Math.round(b * 1e4) / 1e4) : [],
+    accents: beatReliable ? accents : [],
     beatReliable,
     confidence,
     energy,

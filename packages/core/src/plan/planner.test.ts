@@ -41,13 +41,17 @@ describe('randomised parameters', () => {
 
 describe('scene plan', () => {
   // Scenario: Plan describes the whole video
-  it('places every photo and covers the video with camera keyframes', () => {
+  it('places every photo and covers the video with holds and moves', () => {
     const p = plan({ n: 20, length: 60 });
     expect(p.photos).toHaveLength(20);
     expect(new Set(p.photos.map((x) => x.photoId)).size).toBe(20);
-    expect(p.cameraKeys[0]!.t).toBe(0);
-    expect(p.cameraKeys[p.cameraKeys.length - 1]!.t).toBe(p.duration);
-    for (let i = 1; i < p.cameraKeys.length; i++) expect(p.cameraKeys[i]!.t).toBeGreaterThanOrEqual(p.cameraKeys[i - 1]!.t);
+    expect(p.visits[0]!.holdStart).toBe(0);
+    expect(p.visits[p.visits.length - 1]!.holdEnd).toBe(p.duration);
+    // Holds and moves follow each other without gaps.
+    p.moves.forEach((m, i) => {
+      expect(m.start).toBe(p.visits[i]!.holdEnd);
+      expect(m.end).toBe(p.visits[i + 1]!.holdStart);
+    });
   });
 
   // Scenario: Same inputs, same plan
@@ -169,14 +173,6 @@ describe('re-roll', () => {
       expect(m.end).toBe(before.moves[i]!.end);
       if (i !== 2) expect(m).toEqual(before.moves[i]);
     });
-    // Only the mid-flight key of move 2 may differ.
-    const changedKeys = after.cameraKeys.map((k, i) => JSON.stringify(k) !== JSON.stringify(before.cameraKeys[i])).flatMap((c, i) => (c ? [i] : []));
-    expect(changedKeys.length).toBeLessThanOrEqual(1);
-    if (changedKeys.length) {
-      const t = after.cameraKeys[changedKeys[0]!]!.t;
-      expect(t).toBeGreaterThan(after.moves[2]!.start);
-      expect(t).toBeLessThan(after.moves[2]!.end);
-    }
   });
 
   it('keeps an undo history and does nothing when there is nothing to undo', () => {

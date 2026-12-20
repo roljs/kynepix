@@ -26,7 +26,6 @@ test('choosing a folder adds its 20 photos and ignores 3 other files', async () 
   photoFolder(folder, 20, ['notes.txt', 'clip.mov', 'scan.gif']);
   const { app, page } = await launch(env);
   await page.getByRole('button', { name: 'New project' }).click();
-  await page.getByRole('tab', { name: /Photos/ }).click();
   answer(env, 'folder', folder);
   await page.getByRole('button', { name: 'Add a folder…' }).click();
   await expect(page.getByTestId('photo-count')).toHaveText('20 photos');
@@ -39,7 +38,6 @@ test('with 4 photos video generation is unavailable and says why', async () => {
   const { app, page } = await launch(env);
   await newProjectWithPhotos(page, env, TWELVE.slice(0, 4));
   await expect(page.getByTestId('generation-blocker')).toHaveText('Add at least 5 photos to make a video (you have 4).');
-  await page.getByRole('tab', { name: 'Preview & Export' }).click();
   await expect(page.getByTestId('preview-blocker')).toContainText('at least 5 photos');
   await expect(page.getByRole('button', { name: 'Export video…' })).toBeDisabled();
   await app.close();

@@ -68,7 +68,7 @@
 - [x] 10.3 Add the music track to the output; verify *Audio in sync* by checking that a click track's beats line up with planned move starts in the exported file
 - [x] 10.4 Implement progress, cancel, temporary-file-then-rename, overwrite confirmation and disk-full handling; verify *Cancel mid-export*, *Disk full* (simulated write failure) and *Existing file*
 - [x] 10.5 Verify *Slow device still exact* and *Preview frame versus exported frame* by comparing simulator state and a rendered preview frame against the exported frame at the same time
-- [ ] 10.6 Verify *Plays in the system player* manually on Windows and record the result in the change's verification notes
+- [x] 10.6 Verify *Plays in the system player* manually on Windows and record the result in the change's verification notes
 
 ## 11. Projects
 
@@ -87,7 +87,7 @@
 
 ## 13. Integration checks
 
-- [ ] 13.1 Run a 100-photo, 4K60, 3-minute export on Windows and record time and peak GPU memory in the verification notes; verify it completes without errors
+- [x] 13.1 Run a 100-photo, 4K60, 3-minute export on Windows and record time and peak GPU memory in the verification notes; verify it completes without errors
 - [x] 13.2 Run `openspec validate add-core-video-pipeline --strict` and the full test suite; verify both pass
 
 ## Workflow follow-up

@@ -1,16 +1,18 @@
-// An open project: its photos, template and music, preview and export.
+// The studio: an open project on one screen (specs/studio-interface).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cachedAnalysis, generatePlan, planInputsFor, type Project, type ProjectPhoto } from '@kynepix/core';
 import type { PhotoImage } from '@kynepix/renderer-three';
 import { fileName, generationBlocker, isAudioPath, planAdditions } from '../../shared/importRules';
+import { Shell } from '../components/Shell';
 import { bridge, messageOf } from '../lib/bridge';
 import { analyse, decodeMusic, MusicDecodeError, type LoadedMusic } from '../lib/music';
 import { decodePhoto, PhotoDecodeError, projectThumbnail, type DecodedPhoto } from '../lib/photos';
 import { useAutosavedProject } from '../lib/session';
 import { templateById } from '../lib/templates';
-import { PhotosScreen } from './PhotosScreen';
-import { PreviewExportScreen } from './PreviewExportScreen';
-import { TemplateMusicScreen } from './TemplateMusicScreen';
+import { PacePanel } from './PacePanel';
+import { PhotosPanel } from './PhotosPanel';
+import { PreviewExportScreen, type Showing } from './PreviewExportScreen';
+import { TemplatePanel } from './TemplatePanel';
 
 export type PhotoEntry = { status: 'loading' } | { status: 'ready'; photo: DecodedPhoto } | { status: 'missing' } | { status: 'error'; message: string };
 
@@ -19,23 +21,26 @@ export type MusicState =
   | { status: 'loading'; name: string }
   | { status: 'analysing'; name: string; loaded: LoadedMusic }
   | { status: 'ready'; name: string; loaded: LoadedMusic }
-  | { status: 'missing'; name: string };
-
-type Tab = 'photos' | 'template' | 'preview';
+  | { status: 'missing'; name: string }
+  | { status: 'error'; name: string; message: string };
 
 interface Props {
   initial: Project;
   onClose: () => void;
+  onNew: () => void;
 }
 
-export function Editor({ initial, onClose }: Props) {
+export function Editor({ initial, onClose, onNew }: Props) {
   const { project, update, flush } = useAutosavedProject(initial);
-  const [tab, setTab] = useState<Tab>(initial.photos.length >= 5 ? 'preview' : 'photos');
+  const [showing, setShowing] = useState<Showing>('video');
   const [photos, setPhotos] = useState<ReadonlyMap<string, PhotoEntry>>(new Map());
   const [music, setMusic] = useState<MusicState>({ status: 'none' });
   const [photoMessages, setPhotoMessages] = useState<string[]>([]);
   const [musicMessage, setMusicMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  /** The latest music load; older ones must not overwrite its result. */
+  const musicLoad = useRef(0);
   const projectRef = useRef(project);
   projectRef.current = project;
 
@@ -56,9 +61,11 @@ export function Editor({ initial, onClose }: Props) {
   const loadMusic = useCallback(
     async (path: string, reuseAnalysis: boolean) => {
       const name = fileName(path);
+      const load = ++musicLoad.current;
       setMusic({ status: 'loading', name });
       const loaded = await decodeMusic(path, await bridge.readFile(path));
       const fingerprint = await bridge.fingerprint(path);
+      if (load !== musicLoad.current) return;
       const current = projectRef.current;
       const same = current.music?.path === path && JSON.stringify(current.music.fingerprint) === JSON.stringify(fingerprint);
       if (reuseAnalysis && same && cachedAnalysis(current)) {
@@ -68,11 +75,15 @@ export function Editor({ initial, onClose }: Props) {
       }
       setMusic({ status: 'analysing', name, loaded });
       const analysis = await analyse(loaded.buffer);
+      if (load !== musicLoad.current) return;
       update((p) => ({ ...p, music: { path, fingerprint, analysis } }));
       setMusic({ status: 'ready', name, loaded });
     },
     [update],
   );
+
+  /** Loads the project's own track; if it cannot be read, says so and leaves the user free to replace it. */
+  const reloadMusic = useCallback((path: string) => loadMusic(path, true).catch((e: unknown) => setMusic({ status: 'error', name: fileName(path), message: messageOf(e) })), [loadMusic]);
 
   // Opening the project: find missing files, then decode what is there.
   useEffect(() => {
@@ -85,8 +96,10 @@ export function Editor({ initial, onClose }: Props) {
       p.photos.forEach((x, i) => (present[i] ? queue.push(x) : setEntry(x.id, { status: 'missing' })));
       if (p.music) {
         const [musicThere] = await bridge.exists([p.music.path]);
-        if (!musicThere) setMusic({ status: 'missing', name: fileName(p.music.path) });
-        else void loadMusic(p.music.path, true).catch((e: unknown) => setMusicMessage(messageOf(e)));
+        if (cancelled) return;
+        if (!musicThere) {
+          setMusic({ status: 'missing', name: fileName(p.music.path) });
+        } else void reloadMusic(p.music.path);
       }
       const workers = Array.from({ length: 4 }, async () => {
         for (let x = queue.shift(); x && !cancelled; x = queue.shift()) await loadPhoto(x);
@@ -96,7 +109,7 @@ export function Editor({ initial, onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [loadMusic, loadPhoto, setEntry]);
+  }, [reloadMusic, loadPhoto, setEntry]);
 
   // Keep the project list thumbnail current: the first photo.
   const first = project.photos[0];
@@ -121,13 +134,16 @@ export function Editor({ initial, onClose }: Props) {
           const decoded = await decodePhoto(path, await bridge.readFile(path));
           const id = crypto.randomUUID();
           setEntry(id, { status: 'ready', photo: decoded });
-          added.push({ id, path, fingerprint, width: decoded.width, height: decoded.height });
+          added.push({ id, path, fingerprint, width: decoded.width, height: decoded.height, takenAt: decoded.takenAt });
         } catch (err) {
           skipped.push(err instanceof PhotoDecodeError ? `Skipped ${err.message}.` : `Skipped ${fileName(path)}: ${messageOf(err)}.`);
         }
       }
       setBusy(null);
-      if (added.length) update((p) => ({ ...p, photos: [...p.photos, ...added] }));
+      if (added.length) {
+        update((p) => ({ ...p, photos: [...p.photos, ...added] }));
+        void flush(); // now: making the first video can keep a slow computer busy for a while
+      }
       const notes: string[] = [];
       notes.push(`Added ${added.length} photo${added.length === 1 ? '' : 's'}.`);
       for (const u of plan.unsupported) notes.push(`Skipped ${fileName(u)}: only JPEG, PNG and HEIC photos can be used.`);
@@ -137,8 +153,20 @@ export function Editor({ initial, onClose }: Props) {
       if (ignored) notes.push(`Ignored ${ignored} file${ignored === 1 ? '' : 's'} in the folder that ${ignored === 1 ? 'is not a photo' : 'are not photos'}.`);
       setPhotoMessages(notes);
     },
-    [setEntry, update],
+    [flush, setEntry, update],
   );
+
+  // Projects made before photo dates were read get them once their photos are loaded.
+  useEffect(() => {
+    const entries = project.photos.map((p) => photos.get(p.id));
+    if (entries.some((e) => !e || e.status === 'loading')) return;
+    const taken = new Map<string, number>();
+    project.photos.forEach((p, i) => {
+      const e = entries[i]!;
+      if (e.status === 'ready' && e.photo.takenAt !== undefined && e.photo.takenAt !== p.takenAt) taken.set(p.id, e.photo.takenAt);
+    });
+    if (taken.size) update((p) => ({ ...p, photos: p.photos.map((x) => (taken.has(x.id) ? { ...x, takenAt: taken.get(x.id) } : x)) }));
+  }, [photos, project.photos, update]);
 
   const removePhotos = (ids: string[]) => {
     const gone = new Set(ids);
@@ -171,7 +199,7 @@ export function Editor({ initial, onClose }: Props) {
       music: p.music && found.__music__ ? { ...p.music, path: found.__music__ } : p.music,
     }));
     for (const p of missing) if (found[p.id]) void loadPhoto({ ...p, path: found[p.id]! });
-    if (found.__music__) void loadMusic(found.__music__, true);
+    if (found.__music__) void reloadMusic(found.__music__);
     setPhotoMessages([`Found ${count} of ${missing.length} missing photos in ${r.folder}.`]);
   };
 
@@ -193,6 +221,7 @@ export function Editor({ initial, onClose }: Props) {
   };
 
   const removeMusic = () => {
+    musicLoad.current++;
     update((p) => ({ ...p, music: undefined }));
     setMusic({ status: 'none' });
     setMusicMessage(null);
@@ -201,92 +230,137 @@ export function Editor({ initial, onClose }: Props) {
   const template = templateById(project.templateId);
   const analysis = project.music ? cachedAnalysis(project) : undefined;
   const blocker = generationBlocker(project.photos.length);
+  const settings = template && project.templateSettings?.[template.id];
   const planResult = useMemo(() => {
     if (!template || blocker || (project.music && !analysis)) return undefined;
-    return generatePlan(template, planInputsFor(project, analysis));
+    return generatePlan(template, planInputsFor(project, analysis), settings);
     // The plan depends only on these parts of the project.
-  }, [template, blocker, analysis, project.photos, project.roll, project.aspect, project.length, project.pinnedFirst, project.pinnedLast, project.allowShortHolds, project.music]);
+  }, [
+    template,
+    settings,
+    blocker,
+    analysis,
+    project.photoOrder,
+    project.photos,
+    project.roll,
+    project.aspect,
+    project.length,
+    project.holdSeconds,
+    project.pinnedFirst,
+    project.pinnedLast,
+    project.allowShortHolds,
+    project.music,
+  ]);
 
+  // The same map as before unless one of the project's images changed: a new map restarts the preview.
+  const imagesRef = useRef<ReadonlyMap<string, PhotoImage>>(new Map());
   const images = useMemo(() => {
     const m = new Map<string, PhotoImage>();
-    for (const [id, e] of photos) if (e.status === 'ready') m.set(id, e.photo.image);
-    return m;
-  }, [photos]);
+    for (const { id } of project.photos) {
+      const e = photos.get(id);
+      if (e?.status === 'ready') m.set(id, e.photo.image);
+    }
+    const old = imagesRef.current;
+    if (m.size === old.size && [...m].every(([id, image]) => old.get(id) === image)) return old;
+    return (imagesRef.current = m);
+  }, [photos, project.photos]);
+
+  // A video made now would show blank tiles or have no sound: wait, or say what to fix.
+  const exportBlocker = (() => {
+    const count = (s: PhotoEntry['status']) => project.photos.filter((p) => (photos.get(p.id)?.status ?? 'loading') === s).length;
+    const n = (k: number) => `${k} photo${k === 1 ? '' : 's'}`;
+    if (count('missing')) return `${n(count('missing'))} can't be found. Locate or remove them before exporting.`;
+    if (count('error')) return `${n(count('error'))} can't be read. Remove them before exporting.`;
+    if (count('loading')) return 'Loading photos…';
+    if (project.music && music.status === 'missing') return `${music.name} can't be found. Locate, replace or remove it before exporting.`;
+    if (project.music && music.status === 'error') return `${music.name} can't be read. Replace or remove it before exporting.`;
+    if (project.music && music.status !== 'ready') return 'Loading the music…';
+    return null;
+  })();
+
+  /** Changes the video and shows it. */
+  const change = (fn: (p: Project) => Project) => {
+    setShowing('video');
+    update(fn);
+  };
+  const leave = (then: () => void) => void flush().then(then);
 
   return (
-    <main className="editor">
-      <header className="bar">
-        <button
-          onClick={() => {
-            void flush().then(onClose);
-          }}
-        >
-          ← Projects
-        </button>
-        <input className="title" aria-label="Project name" value={project.name} maxLength={120} onChange={(e) => update((p) => ({ ...p, name: e.target.value || 'Untitled' }))} />
-        <nav className="tabs" role="tablist">
-          {(
-            [
-              ['photos', `Photos (${project.photos.length})`],
-              ['template', 'Template & Music'],
-              ['preview', 'Preview & Export'],
-            ] as const
-          ).map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
-              {label}
-            </button>
-          ))}
-        </nav>
-      </header>
-      {busy && (
-        <p className="message" role="status">
-          {busy}
-        </p>
-      )}
-      {tab === 'photos' && (
-        <PhotosScreen
-          project={project}
-          photos={photos}
-          messages={photoMessages}
-          missing={missing}
-          onAddFiles={async () => {
-            const paths = await bridge.pickPhotos();
-            if (paths.length) await addPhotos(paths);
-          }}
-          onAddFolder={async () => {
-            const r = await bridge.pickPhotoFolder();
-            if (r) await addPhotos(r.photos, r.ignored);
-          }}
-          onRemove={removePhotos}
-          onPin={(which, id) => update((p) => ({ ...p, [which]: p[which] === id ? undefined : id }))}
-          onRelink={() => void relink()}
-        />
-      )}
-      {tab === 'template' && (
-        <TemplateMusicScreen
-          project={project}
-          music={music}
-          musicMessage={musicMessage}
-          analysis={analysis}
-          planDuration={planResult?.ok ? planResult.plan.duration : undefined}
-          onTemplate={(t) => update((p) => ({ ...p, templateId: t.id, templateVersion: t.version }))}
-          onAddMusic={() => void addMusic()}
-          onRemoveMusic={removeMusic}
-          onRelinkMusic={() => void relink()}
-          onLength={(length) => update((p) => ({ ...p, length }))}
-        />
-      )}
-      {tab === 'preview' && (
+    <Shell
+      current="studio"
+      locked={exporting}
+      onProjects={() => leave(onClose)}
+      onNew={() => leave(onNew)}
+      title={<input className="title" aria-label="Project name" value={project.name} maxLength={120} onChange={(e) => update((p) => ({ ...p, name: e.target.value || 'Untitled' }))} />}
+    >
+      <main className="studio">
         <PreviewExportScreen
           project={project}
+          template={template}
+          adding={busy !== null}
+          showing={showing}
+          onShow={setShowing}
           update={update}
           planResult={planResult}
           blocker={blocker ?? (!template ? 'Choose a template.' : project.music && !analysis ? 'Analysing the music…' : null)}
+          exportBlocker={exportBlocker}
+          onExporting={setExporting}
           images={images}
           music={music.status === 'ready' ? music.loaded : undefined}
-          onGoTo={setTab}
+          onGoTo={(section) => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' })}
         />
-      )}
-    </main>
+        <aside className="card steps" aria-label="Make your video">
+          <PhotosPanel
+            project={project}
+            photos={photos}
+            messages={photoMessages}
+            missing={missing}
+            busy={busy}
+            locked={exporting}
+            onAddFiles={async () => {
+              const paths = await bridge.pickPhotos();
+              if (paths.length) await addPhotos(paths);
+            }}
+            onAddFolder={async () => {
+              const r = await bridge.pickPhotoFolder();
+              if (r) await addPhotos(r.photos, r.ignored);
+            }}
+            onRemove={removePhotos}
+            onPin={(which, id) => change((p) => ({ ...p, [which]: p[which] === id ? undefined : id }))}
+            onRelink={() => void relink()}
+            onOrder={(photoOrder) => change((p) => ({ ...p, photoOrder }))}
+          />
+          <TemplatePanel
+            project={project}
+            locked={exporting}
+            onSelect={(t) => {
+              if (t.id !== project.templateId) update((p) => ({ ...p, templateId: t.id, templateVersion: t.version }));
+              setShowing('template');
+            }}
+            onSettings={(t, values) =>
+              update((p) => {
+                const templateSettings = { ...p.templateSettings };
+                if (values) templateSettings[t.id] = { ...values };
+                else delete templateSettings[t.id];
+                return { ...p, templateSettings };
+              })
+            }
+          />
+          <PacePanel
+            project={project}
+            music={music}
+            musicMessage={musicMessage}
+            analysis={analysis}
+            plan={planResult?.ok ? planResult.plan : undefined}
+            locked={exporting}
+            onAddMusic={() => void addMusic()}
+            onRemoveMusic={removeMusic}
+            onRelinkMusic={() => void relink()}
+            onHold={(holdSeconds) => change((p) => ({ ...p, holdSeconds, allowShortHolds: false }))}
+            onLength={(length) => change((p) => ({ ...p, length }))}
+          />
+        </aside>
+      </main>
+    </Shell>
   );
 }

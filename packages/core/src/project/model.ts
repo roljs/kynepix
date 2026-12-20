@@ -11,6 +11,8 @@ export const PROJECT_FORMAT = 1;
 export const RESOLUTIONS = ['720p', '1080p', '1440p', '4K'] as const;
 export const FRAME_RATES = [24, 25, 30, 50, 60] as const;
 export const ASPECT_RATIOS = ['16:9', '9:16', '1:1'] as const;
+/** Orders the user can choose from. */
+export const PHOTO_ORDERS = ['shuffle', 'date-taken', 'date-modified'] as const;
 export type Resolution = (typeof RESOLUTIONS)[number];
 export type FrameRate = (typeof FRAME_RATES)[number];
 
@@ -40,10 +42,16 @@ const analysisSchema = z.object({
   tempo: z.number(),
   confidence: z.number(),
   beats: z.array(z.number()),
+  accents: z.array(z.number()).optional(),
   beatReliable: z.boolean(),
   energy: z.array(z.number()),
   energyRate: z.number().positive(),
 });
+
+/** Limits and default for the time on each photo. */
+export const MIN_HOLD_SECONDS = 1;
+export const MAX_HOLD_SECONDS = 10;
+export const DEFAULT_HOLD_SECONDS = 3;
 
 export const projectSchema = z.strictObject({
   format: z.literal(PROJECT_FORMAT),
@@ -62,10 +70,16 @@ export const projectSchema = z.strictObject({
   }),
   pinnedFirst: z.string().optional(),
   pinnedLast: z.string().optional(),
+  /** Order of the photos. Absent: the template's own (shuffled). */
+  photoOrder: z.enum(PHOTO_ORDERS).optional(),
+  /** The user's settings for each template they changed, by template id. */
+  templateSettings: z.record(z.string(), z.record(z.string(), z.union([z.string(), z.number()]))).optional(),
   aspect: z.enum(ASPECT_RATIOS),
   /** Video length in seconds when there is no music. */
   length: z.number().min(15).max(600).optional(),
   allowShortHolds: z.boolean(),
+  /** Seconds each photo is held. Absent in older projects: the template's own timing. */
+  holdSeconds: z.number().min(MIN_HOLD_SECONDS).max(MAX_HOLD_SECONDS).optional(),
   music: z
     .strictObject({
       path: z.string(),
@@ -103,6 +117,7 @@ export function createProject(o: NewProjectOptions): Project {
     roll: { seed: o.seed, moveSeeds: {}, history: [] },
     aspect: '16:9',
     allowShortHolds: false,
+    holdSeconds: DEFAULT_HOLD_SECONDS,
     export: { resolution: '1080p', frameRate: 30 },
   };
 }
@@ -148,12 +163,14 @@ export function cachedAnalysis(project: Project): MusicAnalysis | undefined {
 export function planInputsFor(project: Project, music: MusicAnalysis | undefined, quality: PlanInputs['quality'] = 'high'): PlanInputs {
   const roll = rollStateOf(project);
   return {
-    photos: project.photos.map((p) => ({ id: p.id, width: p.width, height: p.height, takenAt: p.takenAt })),
+    photos: project.photos.map((p) => ({ id: p.id, width: p.width, height: p.height, takenAt: p.takenAt, modifiedAt: p.fingerprint.modifiedMs })),
     seed: roll.seed,
     moveSeeds: roll.moveSeeds,
     aspect: project.aspect as AspectRatio,
     length: project.length,
+    holdSeconds: project.holdSeconds,
     music,
+    order: project.photoOrder,
     pinnedFirst: project.pinnedFirst,
     pinnedLast: project.pinnedLast,
     allowShortHolds: project.allowShortHolds,

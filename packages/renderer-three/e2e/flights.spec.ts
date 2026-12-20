@@ -1,0 +1,42 @@
+// Flights on real frames: no transition may flash to black
+// (specs/scene-rendering: No dark frames in transitions).
+import { expect, test } from '@playwright/test';
+
+type Options = Parameters<typeof window.harness.init>[0];
+
+const cases: Options[] = [
+  { template: 'collage-plane', seed: 1 },
+  { template: 'collage-plane', seed: 3 }, // both used to show black frames on arrival
+  { template: 'collage-plane', settings: { 'flight-path': 'around' } },
+  { template: 'collage-plane', settings: { shape: 'cylinder', 'camera-angle': 40 } },
+  { template: 'collage-plane', settings: { shape: 'sphere', 'motion-strength': 2 } },
+  { template: 'kinetic-mosaic' },
+  { template: 'assembly-point' },
+  { template: 'mobile' },
+  { template: 'endless-stairs' },
+  { template: 'infinite-zoom', settings: { direction: 'out' } },
+  { template: 'infinite-zoom', settings: { size: 'pixel' } },
+  { template: 'flock', musicSeconds: 110 },
+  { template: 'flock', settings: { creature: 'fish', depth: 2.5 } },
+  ...['flip', 'swirl', 'burst', 'ribbon'].map((style) => ({ template: 'shapeshifter' as const, settings: { style } as Record<string, string> })),
+];
+
+for (const options of cases) {
+  test(`every frame of a flight shows photos: ${JSON.stringify(options)}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/');
+    await page.waitForFunction(() => window.harness?.ready === true);
+    const darkest = await page.evaluate(async (o) => {
+      await window.harness.init({ photos: 24, length: 110, width: 160, height: 90, forceWebGL: true, ...o });
+      const worst = { coverage: 1, t: 0 };
+      for (const m of window.harness.plan()!.moves.slice(0, 8)) {
+        for (let t = m.start; t <= m.end; t += 1 / 15) {
+          const { coverage } = await window.harness.renderAt(t);
+          if (coverage < worst.coverage) Object.assign(worst, { coverage, t });
+        }
+      }
+      return worst;
+    }, options);
+    expect(darkest.coverage, `at ${darkest.t} s`).toBeGreaterThan(0.12);
+  });
+}

@@ -8,7 +8,7 @@ import path from 'node:path';
 export class ExportError extends Error {
   constructor(
     message: string,
-    readonly code: 'disk-full' | 'write-failed' | 'unknown-handle',
+    readonly code: 'disk-full' | 'write-failed' | 'destination-busy' | 'unknown-handle',
   ) {
     super(message);
     this.name = 'ExportError';
@@ -66,9 +66,20 @@ export class ExportWriter {
   /** Moves the finished video into place, replacing an existing file (the user confirmed in the save dialog). */
   async finish(id: number): Promise<string> {
     const e = this.get(id);
-    await e.handle.close();
     this.open.delete(id);
-    await this.fsImpl.rename(e.temp, e.destination);
+    try {
+      await e.handle.close();
+      await this.fsImpl.rename(e.temp, e.destination);
+    } catch (err) {
+      await this.fsImpl.rm(e.temp, { force: true }).catch(() => undefined);
+      const { code, message } = err as NodeJS.ErrnoException;
+      if (code === 'ENOSPC') throw new ExportError('The export failed because the disk is full.', 'disk-full');
+      // Windows refuses to replace a file that is open, for example in a video player.
+      if (code === 'EPERM' || code === 'EBUSY' || code === 'EACCES') {
+        throw new ExportError(`${path.basename(e.destination)} could not be replaced. Close any app that is using it, then export again.`, 'destination-busy');
+      }
+      throw new ExportError(`The export failed while saving the video: ${message}`, 'write-failed');
+    }
     return e.destination;
   }
 

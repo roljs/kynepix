@@ -2,6 +2,7 @@
 // the browser's decoder with EXIF orientation applied; HEIC uses libheif in a
 // worker. Decoded photos are kept at a working size for the GPU.
 import { fileName, isHeicPath } from '../../shared/importRules';
+import { dateTaken } from './exif';
 
 /** Longest side of the decoded image kept for rendering. */
 export const WORKING_SIZE = 2048;
@@ -15,6 +16,8 @@ export interface DecodedPhoto {
   image: ImageBitmap;
   /** Small JPEG for lists, as an object URL. */
   thumbUrl: string;
+  /** When the photo was taken, if it says. */
+  takenAt?: number;
 }
 
 export class PhotoDecodeError extends Error {
@@ -65,7 +68,8 @@ async function thumbnail(source: ImageBitmap): Promise<string> {
   return URL.createObjectURL(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 }));
 }
 
-export async function decodePhoto(path: string, bytes: Uint8Array): Promise<DecodedPhoto> {
+/** Decodes a photo upright, scaled down to at most `maxSide` on its long side. `width` and `height` are its full size. */
+export async function decodeBitmap(path: string, bytes: Uint8Array, maxSide: number): Promise<{ width: number; height: number; image: ImageBitmap }> {
   const name = fileName(path);
   let full: ImageBitmap;
   try {
@@ -78,15 +82,21 @@ export async function decodePhoto(path: string, bytes: Uint8Array): Promise<Deco
     const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
     throw new PhotoDecodeError(name, `the file is damaged or is not a photo Kynepix can read${detail}`);
   }
-  window.kynepixStats.decodes++;
   const { width, height } = full;
   let image = full;
-  if (Math.max(width, height) > WORKING_SIZE) {
-    const size = fitWithin(width, height, WORKING_SIZE);
+  if (Math.max(width, height) > maxSide) {
+    const size = fitWithin(width, height, maxSide);
     image = await createImageBitmap(full, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: 'high' });
     full.close();
   }
-  return { width, height, image, thumbUrl: await thumbnail(image) };
+  return { width, height, image };
+}
+
+export async function decodePhoto(path: string, bytes: Uint8Array): Promise<DecodedPhoto> {
+  const takenAt = dateTaken(bytes); // first: decoding may hand the bytes over to another thread
+  const { width, height, image } = await decodeBitmap(path, bytes, WORKING_SIZE);
+  window.kynepixStats.decodes++;
+  return { width, height, image, thumbUrl: await thumbnail(image), takenAt };
 }
 
 /** JPEG thumbnail of a project for the project list: its first photo. */

@@ -1,0 +1,73 @@
+{
+  "$schema": "./schema.json",
+  "formatVersion": "1.2.0",
+  "id": "infinite-zoom",
+  "version": "1.1.0",
+  "name": "Infinite Zoom",
+  "description": "Every photo hides the next one inside it. The camera falls from picture to picture without end. Inspired by M.C. Escher's Print Gallery and the Droste effect.",
+  "photoCount": { "min": 5, "max": 100 },
+  "layout": { "kind": "nested", "scale": { "min": 0.12, "max": 0.22 }, "direction": "in", "twist": 25 },
+  "choreography": {
+    "kind": "shuffled-tour",
+    "order": "shuffle",
+    "maxAdjacentFraction": 0.5,
+    "holdFill": 1,
+    "flight": {
+      "pullBack": { "min": 1.5, "max": 2.8 },
+      "arcHeight": { "min": 0.05, "max": 0.35 },
+      "overshoot": { "min": 0.03, "max": 0.12 },
+      "roll": { "min": -10, "max": 10 },
+      "height": 1,
+      "tilt": 0,
+      "loops": 0
+    }
+  },
+  "motion": {
+    "palette": [{ "kind": "none", "weight": 1, "strength": 0 }],
+    "energyResponse": { "min": 0.45, "max": 1.6 },
+    "stiffness": { "min": 0.8, "max": 1.3 },
+    "damping": { "min": 0.9, "max": 1.2 },
+    "intensity": 1
+  },
+  "timing": { "minHold": 1.5, "hold": { "min": 2.2, "max": 3.4 }, "move": { "min": 2, "max": 3 }, "suggestedLength": 60 },
+  "quality": {
+    "high": { "surfaceResolution": 192, "shadows": true },
+    "medium": { "surfaceResolution": 112, "shadows": true },
+    "low": { "surfaceResolution": 56, "shadows": false }
+  },
+  "settings": [
+    {
+      "kind": "choice",
+      "id": "direction",
+      "label": "Direction",
+      "default": "in",
+      "options": [
+        { "value": "in", "label": "Zooming in", "set": { "layout.direction": "in" } },
+        { "value": "out", "label": "Pulling back", "set": { "layout.direction": "out" } }
+      ]
+    },
+    {
+      "kind": "slider",
+      "id": "twist",
+      "label": "Twist",
+      "ends": ["None", "Half a turn"],
+      "min": 0,
+      "max": 180,
+      "step": 5,
+      "default": 25,
+      "path": "layout.twist"
+    },
+    {
+      "kind": "choice",
+      "id": "size",
+      "label": "Size of the hidden photo",
+      "default": "small",
+      "options": [
+        { "value": "pixel", "label": "A single pixel", "set": { "layout.scale": "pixel", "timing.move": { "min": 3, "max": 4.2 } } },
+        { "value": "tiny", "label": "Tiny", "set": { "layout.scale": { "min": 0.06, "max": 0.1 } } },
+        { "value": "small", "label": "Small", "set": {} },
+        { "value": "large", "label": "Large", "set": { "layout.scale": { "min": 0.3, "max": 0.45 } } }
+      ]
+    }
+  ]
+}

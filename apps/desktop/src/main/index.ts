@@ -14,6 +14,9 @@ if (process.env.KYNEPIX_SOFTWARE_GL === '1' && process.platform !== 'darwin') {
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
 }
 
+/** How long a closing window may take to save before it is closed anyway. */
+const FLUSH_TIMEOUT_MS = 10_000;
+
 let mainWindow: BrowserWindow | undefined;
 let services: MainServices | undefined;
 
@@ -47,12 +50,17 @@ function createWindow(): BrowserWindow {
       flushed = true;
       clearTimeout(timer);
       ipcMain.removeListener('app:flushed', onFlushed);
-      if (!win.isDestroyed()) win.close();
+      // An export still running is cancelled, and its partial file removed, before the app goes away.
+      // Saves already under way are finished first.
+      void Promise.allSettled([services?.writer.abortAll(), services?.store.idle()]).then(() => {
+        if (!win.isDestroyed()) win.close();
+      });
     };
     const onFlushed = (ev: Electron.IpcMainEvent) => {
       if (ev.sender === win.webContents) done();
     };
-    const timer = setTimeout(done, 3000);
+    // A slow computer can be busy with a new video for some seconds before it answers.
+    const timer = setTimeout(done, FLUSH_TIMEOUT_MS);
     ipcMain.on('app:flushed', onFlushed);
     win.webContents.send('app:flush');
   });
@@ -87,6 +95,5 @@ void app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  void services?.writer.abortAll();
   if (process.platform !== 'darwin') app.quit();
 });

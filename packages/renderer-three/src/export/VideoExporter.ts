@@ -4,19 +4,12 @@
 // platform has no AAC encoder (Linux, some browsers) a WebAssembly one is used.
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import type { WorldSimulator } from '@kynepix/core';
-import {
-  AudioBufferSource,
-  CanvasSource,
-  Mp4OutputFormat,
-  NullTarget,
-  Output,
-  QUALITY_HIGH,
-  canEncodeAudio,
-  canEncodeVideo,
-  type Target,
-} from 'mediabunny';
+import { AudioBufferSource, CanvasSource, Mp4OutputFormat, NullTarget, Output, Quality, canEncodeAudio, canEncodeVideo, type Target } from 'mediabunny';
 import type { KynepixRenderer } from '../KynepixRenderer';
-import type { CanEncode } from './presets';
+import type { CanEncode, ExportSpeed, SpeedSample } from './presets';
+
+/** Encoding quality: high enough that photos keep their fine detail. */
+const QUALITY = new Quality('very-high');
 
 /** AAC encodes audio in blocks of this many samples per channel. */
 export const AAC_FRAME = 1024;
@@ -50,6 +43,8 @@ export interface ExportJob {
   target: Target;
   signal?: AbortSignal;
   onProgress?: (p: ExportProgress) => void;
+  /** Called before each frame is drawn, to prepare the renderer for time `t`. */
+  beforeFrame?: (t: number) => Promise<void>;
   /** Test hook: extra milliseconds added to every frame, to simulate a slow device. */
   frameDelayMs?: number;
 }
@@ -72,8 +67,7 @@ export function ensureAacEncoder(): Promise<void> {
 }
 
 /** The device's H.264 support, for probePresets. */
-export const canEncodeH264: CanEncode = ({ width, height, frameRate }) =>
-  canEncodeVideo('avc', { width, height, frameRate, quality: QUALITY_HIGH, hardwareAcceleration: 'no-preference' });
+export const canEncodeH264: CanEncode = ({ width, height, frameRate }) => canEncodeVideo('avc', { width, height, frameRate, quality: QUALITY, hardwareAcceleration: 'no-preference' });
 
 /** Number of video frames for a duration: the duration to within one frame. */
 export function frameCount(durationSeconds: number, frameRate: number): number {
@@ -106,13 +100,7 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
 
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: false }), target: job.target });
   let encoderConfig: VideoEncoderConfig | undefined;
-  const video = new CanvasSource(renderer.canvas, {
-    codec: 'avc',
-    quality: QUALITY_HIGH,
-    keyFrameInterval: 2,
-    hardwareAcceleration: 'no-preference',
-    onEncoderConfig: (cfg) => (encoderConfig = cfg),
-  });
+  const video = new CanvasSource(renderer.canvas, { codec: 'avc', quality: QUALITY, keyFrameInterval: 2, hardwareAcceleration: 'no-preference', onEncoderConfig: (cfg) => (encoderConfig = cfg) });
   output.addVideoTrack(video, { frameRate });
   let audio: AudioBufferSource | undefined;
   if (job.audio) {
@@ -127,6 +115,7 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
     for (let n = 0; n < frames; n++) {
       throwIfCancelled();
       const t = n / frameRate; // the exact frame time, never the wall clock
+      await job.beforeFrame?.(t);
       await renderer.render(sim.stateAt(t));
       // The frame is captured in the same task it was drawn in.
       await video.add(t, 1 / frameRate);
@@ -144,26 +133,48 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
   return { frames, durationSeconds: frames / frameRate, hasAudio: !!audio, encoderConfig };
 }
 
+/** Frames encoded before timing starts: they include encoder and shader start-up. */
+const WARM_UP_FRAMES = 5;
+
 /**
- * Measures how fast this device exports: renders and encodes a short clip at
- * the renderer's current size into memory and returns milliseconds per frame
- * per million pixels.
+ * Average milliseconds per exported frame at the renderer's current size.
+ * Encodes into memory for about `budgetMs`, so fast devices are timed over
+ * many frames and slow ones are not kept waiting. Starts at the first camera
+ * move: the surface costs nothing to simulate while the camera holds.
  */
-export async function measureExportSpeed(renderer: KynepixRenderer, sim: WorldSimulator, width: number, height: number, frames = 15): Promise<{ msPerMegapixelFrame: number }> {
+async function timePerFrame(renderer: KynepixRenderer, sim: WorldSimulator, budgetMs: number): Promise<number> {
   const output = new Output({ format: new Mp4OutputFormat(), target: new NullTarget() });
-  const video = new CanvasSource(renderer.canvas, { codec: 'avc', quality: QUALITY_HIGH, hardwareAcceleration: 'no-preference' });
+  const video = new CanvasSource(renderer.canvas, { codec: 'avc', quality: QUALITY, hardwareAcceleration: 'no-preference' });
   output.addVideoTrack(video, { frameRate: 30 });
   await output.start();
-  const step = sim.plan.duration / frames;
-  // The first frame includes encoder start-up; leave it out of the timing.
-  await renderer.render(sim.stateAt(0));
-  await video.add(0, 1 / 30);
-  const t0 = performance.now();
-  for (let n = 1; n <= frames; n++) {
-    await renderer.render(sim.stateAt(n * step));
+  let n = 0;
+  const start = sim.plan.moves[0]?.start ?? 0;
+  const encode = async () => {
+    await renderer.render(sim.stateAt((start + n / 30) % sim.plan.duration));
     await video.add(n / 30, 1 / 30);
-  }
+    n++;
+  };
+  while (n < WARM_UP_FRAMES) await encode();
+  const t0 = performance.now();
+  while (n < WARM_UP_FRAMES + 5 || (performance.now() - t0 < budgetMs && n < 600)) await encode();
   await output.finalize();
-  const msPerFrame = (performance.now() - t0) / frames;
-  return { msPerMegapixelFrame: msPerFrame / ((width * height) / 1e6) };
+  return (performance.now() - t0) / (n - WARM_UP_FRAMES);
+}
+
+/** Below this time per 1080p frame, trying 4K frames takes a moment rather than many seconds. */
+const FAST_ENOUGH_FOR_4K_MS = 50;
+
+/**
+ * Measures how fast this device exports at 360p and 1080p, and at 4K when it
+ * is fast enough and can encode it. Changes the renderer's size.
+ */
+export async function measureExportSpeed(renderer: KynepixRenderer, sim: WorldSimulator, budgetMs = 700): Promise<ExportSpeed> {
+  const at = async (width: number, height: number): Promise<SpeedSample> => {
+    renderer.setSize(width, height);
+    return { megapixels: (width * height) / 1e6, msPerFrame: await timePerFrame(renderer, sim, budgetMs) };
+  };
+  const small = await at(640, 360);
+  const medium = await at(1920, 1080);
+  if (medium.msPerFrame > FAST_ENOUGH_FOR_4K_MS || !(await canEncodeH264({ width: 3840, height: 2160, frameRate: 30 }))) return [small, medium];
+  return [small, medium, await at(3840, 2160)];
 }

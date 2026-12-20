@@ -15,14 +15,32 @@ export type PresetStatus =
   | { resolution: Resolution; frameRate: FrameRate; width: number; height: number; available: true; estimateSeconds?: number; slow: boolean }
   | { resolution: Resolution; frameRate: FrameRate; width: number; height: number; available: false; reason: string };
 
-/** Measured export speed: milliseconds per frame for each million pixels in a frame. */
-export interface ExportSpeed {
-  msPerMegapixelFrame: number;
+/** Time per exported frame measured at one frame size. */
+export interface SpeedSample {
+  megapixels: number;
+  msPerFrame: number;
+}
+
+/**
+ * Measured export speed: samples at two or more frame sizes, smallest first.
+ * Time does not simply scale with pixels: every frame has a fixed cost, and
+ * drawing hides the cost of encoding, which runs alongside it, at small sizes.
+ */
+export type ExportSpeed = readonly [SpeedSample, SpeedSample, ...SpeedSample[]];
+
+/** Time per frame at a size, on the line through the two nearest samples. */
+export function msPerFrameAt(speed: ExportSpeed, megapixels: number): number {
+  let i = 1;
+  while (i < speed.length - 1 && megapixels > speed[i]!.megapixels) i++;
+  const a = speed[i - 1]!;
+  const b = speed[i]!;
+  const slope = Math.max(0, (b.msPerFrame - a.msPerFrame) / (b.megapixels - a.megapixels));
+  return Math.max(0, b.msPerFrame + slope * (megapixels - b.megapixels));
 }
 
 export function estimateExportSeconds(speed: ExportSpeed, width: number, height: number, frameRate: number, durationSeconds: number): number {
   const frames = Math.round(durationSeconds * frameRate);
-  return (speed.msPerMegapixelFrame * ((width * height) / 1e6) * frames) / 1000;
+  return (msPerFrameAt(speed, (width * height) / 1e6) * frames) / 1000;
 }
 
 /**

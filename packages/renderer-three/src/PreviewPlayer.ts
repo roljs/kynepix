@@ -9,6 +9,8 @@ import type { KynepixRenderer } from './KynepixRenderer';
 export interface PreviewOptions {
   /** The music, if any. Its playback position drives the preview. */
   audio?: HTMLMediaElement;
+  /** Called before each frame is drawn, to prepare the renderer for time `t`. */
+  beforeFrame?: (t: number) => Promise<void>;
   /** Called with the current time after each rendered frame. */
   onFrame?: (t: number) => void;
   /** Called when playback reaches the end. */
@@ -22,7 +24,10 @@ export class PreviewPlayer {
   private clockOrigin = 0; // video time at which the wall clock started
   private wallStart = 0;
   private pausedAt = 0;
-  private rendering = false;
+  /** The time to draw next, and the drawing under way. */
+  private wanted: number | undefined;
+  private drawing: Promise<void> | undefined;
+  private disposed = false;
   private frame = 0;
   private readonly now: () => number;
   /** Frames drawn and frames skipped because the previous one was still rendering. */
@@ -50,12 +55,14 @@ export class PreviewPlayer {
   get time(): number {
     if (!this.playing) return this.pausedAt;
     const audio = this.options.audio;
+    // The element's length can differ slightly from the plan's: the end of the music is the end of the video.
+    if (audio?.ended) return this.duration;
     const t = audio ? audio.currentTime : this.clockOrigin + (this.now() - this.wallStart) / 1000;
     return Math.min(this.duration, t);
   }
 
   async play(): Promise<void> {
-    if (this.playing) return;
+    if (this.playing || this.disposed) return;
     if (this.pausedAt >= this.duration) this.pausedAt = 0;
     this.playing = true;
     this.clockOrigin = this.pausedAt;
@@ -90,16 +97,28 @@ export class PreviewPlayer {
     await this.seek(0);
   }
 
-  /** Renders the frame for time t now (used for seeks and paused display). */
-  async drawAt(t: number): Promise<void> {
-    this.rendering = true;
-    try {
+  /**
+   * Renders the frame for time t now (used for seeks and paused display).
+   * Frames are drawn one at a time: of the times asked for while one is being
+   * drawn, only the latest is drawn next. Resolves when nothing is left to draw.
+   */
+  drawAt(t: number): Promise<void> {
+    this.wanted = t;
+    this.drawing ??= this.drawWanted().finally(() => (this.drawing = undefined));
+    return this.drawing;
+  }
+
+  private async drawWanted(): Promise<void> {
+    while (this.wanted !== undefined && !this.disposed) {
+      const t = this.wanted;
+      this.wanted = undefined;
+      await this.options.beforeFrame?.(t);
+      if (this.disposed) return;
       await this.renderer.render(this.sim.stateAt(t));
       if (this.renderDelayMs > 0) await new Promise((r) => setTimeout(r, this.renderDelayMs));
+      if (this.disposed) return;
       this.stats.rendered++;
       this.options.onFrame?.(t);
-    } finally {
-      this.rendering = false;
     }
   }
 
@@ -116,7 +135,7 @@ export class PreviewPlayer {
       this.options.onEnded?.();
       return;
     }
-    if (this.rendering) {
+    if (this.drawing) {
       // Still drawing the previous frame: skip this one rather than fall behind.
       this.stats.skipped++;
     } else {
@@ -126,6 +145,7 @@ export class PreviewPlayer {
   }
 
   dispose() {
+    this.disposed = true;
     this.pause();
   }
 }

@@ -1,0 +1,84 @@
+{
+  "$schema": "./schema.json",
+  "formatVersion": "1.1.0",
+  "id": "mobile",
+  "version": "1.0.0",
+  "name": "Mobile",
+  "description": "Your photos hang from slowly turning mobiles. The arms swing and the photos twirl as the camera drifts between them, and each one comes to rest as you reach it. Inspired by Alexander Calder.",
+  "photoCount": { "min": 5, "max": 100 },
+  "layout": { "kind": "mobile", "photosPerMobile": 5, "depth": 1 },
+  "choreography": {
+    "kind": "shuffled-tour",
+    "order": "shuffle",
+    "maxAdjacentFraction": 0.5,
+    "holdFill": 1,
+    "flight": {
+      "pullBack": { "min": 1.6, "max": 2.6 },
+      "arcHeight": { "min": 0.05, "max": 0.35 },
+      "overshoot": { "min": 0.03, "max": 0.12 },
+      "roll": { "min": -6, "max": 6 },
+      "height": 1,
+      "tilt": { "min": 0, "max": 18 },
+      "loops": 0
+    }
+  },
+  "motion": {
+    "palette": [{ "kind": "sway", "weight": 1, "strength": { "min": 0.6, "max": 1 } }],
+    "energyResponse": { "min": 0.45, "max": 1.6 },
+    "stiffness": { "min": 0.8, "max": 1.3 },
+    "damping": { "min": 0.9, "max": 1.2 },
+    "intensity": 1
+  },
+  "timing": { "minHold": 1.5, "hold": { "min": 2.2, "max": 3.4 }, "move": { "min": 2, "max": 3 }, "suggestedLength": 60 },
+  "quality": {
+    "high": { "surfaceResolution": 192, "shadows": true },
+    "medium": { "surfaceResolution": 112, "shadows": true },
+    "low": { "surfaceResolution": 56, "shadows": false }
+  },
+  "settings": [
+    {
+      "kind": "slider",
+      "id": "photos-per-mobile",
+      "label": "Photos on each mobile",
+      "ends": ["Few", "Many"],
+      "min": 3,
+      "max": 8,
+      "step": 1,
+      "default": 5,
+      "path": "layout.photosPerMobile"
+    },
+    {
+      "kind": "slider",
+      "id": "depth",
+      "label": "Distance between mobiles",
+      "ends": ["Side by side", "Far apart"],
+      "min": 0,
+      "max": 2,
+      "step": 0.2,
+      "default": 1,
+      "path": "layout.depth"
+    },
+    {
+      "kind": "slider",
+      "id": "motion-strength",
+      "label": "Swing",
+      "ends": ["Calm breeze", "Strong wind"],
+      "min": 0,
+      "max": 1.6,
+      "step": 0.1,
+      "default": 1,
+      "path": "motion.intensity"
+    },
+    {
+      "kind": "slider",
+      "id": "flight-height",
+      "label": "Camera distance",
+      "ends": ["Close", "Far"],
+      "min": 0.2,
+      "max": 2.5,
+      "step": 0.1,
+      "default": 1,
+      "path": "choreography.flight.height"
+    }
+  ]
+}

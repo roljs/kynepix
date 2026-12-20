@@ -1,9 +1,18 @@
 // Rendering test harness. Builds a real Collage Plane plan with synthetic,
 // numbered photos and exposes hooks on `window.harness` for Playwright.
-import { centreCrop, generatePlan, validateTemplate, WorldSimulator, type AspectRatio, type ScenePlan } from '@kynepix/core';
+import { centreCrop, generatePlan, validateTemplate, WorldSimulator, type AspectRatio, type ScenePlan, type SettingValues } from '@kynepix/core';
+import assemblyPoint from '@kynepix/templates/assembly-point.json';
 import collagePlane from '@kynepix/templates/collage-plane.json';
-import { ALL_FORMATS, AudioBufferSink, BufferSource, BufferTarget, CanvasSink, Input } from 'mediabunny';
-import { exportVideo, GraphicsUnavailableError, KynepixRenderer, PreviewPlayer, RENDERER_INFO, type PhotoImage } from '../src/index';
+import endlessStairs from '@kynepix/templates/endless-stairs.json';
+import flock from '@kynepix/templates/flock.json';
+import infiniteZoom from '@kynepix/templates/infinite-zoom.json';
+import kineticMosaic from '@kynepix/templates/kinetic-mosaic.json';
+import mobile from '@kynepix/templates/mobile.json';
+import shapeshifter from '@kynepix/templates/shapeshifter.json';
+import { ALL_FORMATS, AudioBufferSink, BufferSource, BufferTarget, CanvasSink, VideoSampleSink, Input } from 'mediabunny';
+import { exportVideo, GraphicsUnavailableError, heldPhotoSide, KynepixRenderer, PreviewPlayer, RENDERER_INFO, type PhotoImage } from '../src/index';
+
+const TEMPLATES = { 'collage-plane': collagePlane, 'kinetic-mosaic': kineticMosaic, 'assembly-point': assemblyPoint, mobile, 'endless-stairs': endlessStairs, 'infinite-zoom': infiniteZoom, flock, shapeshifter };
 
 const SHAPES: Array<[number, number]> = [
   [600, 400],
@@ -39,6 +48,16 @@ function card(i: number, w: number, h: number): HTMLCanvasElement {
   return c;
 }
 
+function greyCard(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#777';
+  g.fillRect(0, 0, w, h);
+  return c;
+}
+
 interface InitOptions {
   photos?: number;
   seed?: number;
@@ -51,6 +70,10 @@ interface InitOptions {
   musicSeconds?: number;
   /** Video length in seconds without music (default 60). */
   length?: number;
+  template?: keyof typeof TEMPLATES;
+  settings?: SettingValues;
+  /** Plain grey photos instead of numbered cards. */
+  blank?: boolean;
 }
 
 /** A 16-bit mono WAV click track at 120 BPM. */
@@ -100,7 +123,7 @@ async function init(opts: InitOptions = {}) {
     Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true });
     HTMLCanvasElement.prototype.getContext = () => null;
   }
-  const v = validateTemplate(collagePlane);
+  const v = validateTemplate(TEMPLATES[opts.template ?? 'collage-plane']);
   if (!v.ok) throw new Error('invalid template');
   const n = opts.photos ?? 12;
   const photos = Array.from({ length: n }, (_, i) => {
@@ -120,7 +143,7 @@ async function init(opts: InitOptions = {}) {
     const beats = Array.from({ length: Math.floor(opts.musicSeconds * 2) }, (_, i) => i * 0.5);
     music = { duration: audio.duration, beats, beatReliable: true, energy: [], energyRate: 10 };
   }
-  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: opts.length ?? 60, music });
+  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: opts.length ?? 60, music }, opts.settings);
   if (!r.ok) throw new Error('timing warning');
   plan = r.plan;
   sim = new WorldSimulator(plan);
@@ -131,7 +154,7 @@ async function init(opts: InitOptions = {}) {
     if (err instanceof GraphicsUnavailableError) return { ok: false as const, error: err.message };
     throw err;
   }
-  images = new Map<string, PhotoImage>(photos.map((p, i) => [p.id, card(i, p.width, p.height)]));
+  images = new Map<string, PhotoImage>(photos.map((p, i) => [p.id, opts.blank ? greyCard(p.width, p.height) : card(i, p.width, p.height)]));
   renderer.setPlan(plan, images);
   player?.dispose();
   const frames: number[] = [];
@@ -166,18 +189,32 @@ async function renderAt(t: number) {
   return { t: state.t, camera: state.camera, coverage: coverage(), centreIsPhoto: centreIsPhoto() };
 }
 
-/** Fraction of pixels that are not the background colour. */
-function coverage(): number {
+/** The frame as RGBA bytes. */
+function pixels(): Uint8ClampedArray {
   const src = document.getElementById('view') as HTMLCanvasElement;
   const copy = document.createElement('canvas');
   copy.width = src.width;
   copy.height = src.height;
   const ctx = copy.getContext('2d')!;
   ctx.drawImage(src, 0, 0);
-  const { data } = ctx.getImageData(0, 0, copy.width, copy.height);
+  return ctx.getImageData(0, 0, copy.width, copy.height).data;
+}
+
+/** Fraction of pixels that are not the background colour. */
+function coverage(): number {
+  const data = pixels();
   let lit = 0;
   for (let i = 0; i < data.length; i += 4) if (data[i]! + data[i + 1]! + data[i + 2]! > 80) lit++;
   return lit / (data.length / 4);
+}
+
+/** Fraction of the frame covered by the photo held at time t when it reaches the frame's edges in one direction, alone. */
+function heldCoverage(t: number): number {
+  const visit = plan!.visits.find((v) => t >= v.holdStart && t <= v.holdEnd)!;
+  const photo = plan!.photos.find((p) => p.photoId === visit.photoId)!;
+  const [a, b] = plan!.aspect.split(':').map(Number) as [number, number];
+  const ratio = photo.width / photo.height / (a / b);
+  return Math.min(ratio, 1 / ratio);
 }
 
 /** Whether a small block at the centre of the frame is all photo (no background). */
@@ -379,6 +416,133 @@ async function cropCheck() {
   };
 }
 
+/** Patches of the fidelity chart: neutrals, skin, and strong colours. */
+const PATCHES = [
+  [255, 255, 255],
+  [128, 128, 128],
+  [40, 40, 40],
+  [224, 172, 138],
+  [200, 60, 50],
+  [70, 140, 60],
+  [50, 90, 190],
+  [235, 200, 60],
+] as const;
+
+/** A photo as detailed as a camera's: colour patches above, fine texture and small text below. */
+function fidelityChart(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  PATCHES.forEach(([r, gr, b], i) => {
+    g.fillStyle = `rgb(${r},${gr},${b})`;
+    g.fillRect((i * w) / PATCHES.length, 0, w / PATCHES.length + 1, h / 2);
+  });
+  g.fillStyle = 'rgb(236,232,224)';
+  g.fillRect(0, h / 2, w, h / 2);
+  g.fillStyle = 'rgb(40,44,60)';
+  const size = h / 54; // about 20 px in a 1080p video
+  g.font = `${size}px sans-serif`;
+  for (let y = h / 2 + size * 1.5, n = 0; y < h - size; y += size * 1.4, n++) g.fillText('Sharp photos keep fine detail: leaves, hair, fabric, 0123456789. '.repeat(8).slice(n * 3), size, y);
+  return c;
+}
+
+/**
+ * How faithfully the featured photo is shown: draws the chart as the first
+ * visited photo, and compares the preview and an exported MP4 with the
+ * original scaled to the same size.
+ */
+async function fidelity(o: { width: number; height: number; chartWidth?: number; forceWebGL?: boolean; exportToo?: boolean }) {
+  if (!plan || !sim) throw new Error('init first');
+  const visit = plan.visits[0]!;
+  const tile = plan.photos.find((p) => p.photoId === visit.photoId)!;
+  const cw = o.chartWidth ?? 4000;
+  const chart = fidelityChart(cw, Math.round((cw * tile.height) / tile.width));
+  const t = (visit.holdStart + visit.holdEnd) / 2;
+  const state = sim.stateAt(t);
+  // Where the photo lands in the frame.
+  const pxPerUnit = o.height / (2 * visit.distance * Math.tan((state.camera.verticalFovDeg * Math.PI) / 360));
+  const pw = tile.width * pxPerUnit;
+  const ph = tile.height * pxPerUnit;
+  const rect = { x: (o.width - pw) / 2, y: (o.height - ph) / 2, w: pw, h: ph };
+
+  const canvas = document.createElement('canvas');
+  canvas.width = o.width;
+  canvas.height = o.height;
+  const r = await KynepixRenderer.create({ canvas, width: o.width, height: o.height, forceWebGL: o.forceWebGL });
+  const local = new Map(images);
+  const image = await featuredImage(chart, heldPhotoSide(plan, visit.photoId, o.height));
+  local.set(visit.photoId, image);
+  r.setPlan(plan, local);
+  await r.render(state);
+
+  const read = (src: CanvasImageSource, dx = 0, dy = 0, dw = o.width, dh = o.height) => {
+    const copy = document.createElement('canvas');
+    copy.width = o.width;
+    copy.height = o.height;
+    const ctx = copy.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, dx, dy, dw, dh);
+    return ctx.getImageData(0, 0, o.width, o.height).data;
+  };
+  const ideal = read(chart, rect.x, rect.y, rect.w, rect.h);
+  const compare = (shown: Uint8ClampedArray) => {
+    const patches = PATCHES.map((want, i) => {
+      const x = Math.round(rect.x + ((i + 0.5) / PATCHES.length) * rect.w);
+      const y = Math.round(rect.y + rect.h * 0.25);
+      const k = (y * o.width + x) * 4;
+      return { want: [...want], got: [shown[k]!, shown[k + 1]!, shown[k + 2]!] };
+    });
+    // Detail: error in the textured half, and how much of the original's local contrast survives.
+    let error = 0;
+    let n = 0;
+    let contrastIdeal = 0;
+    let contrastShown = 0;
+    for (let y = Math.ceil(rect.y + rect.h * 0.55); y < rect.y + rect.h * 0.95; y++)
+      for (let x = Math.ceil(Math.max(0, rect.x) + rect.w * 0.05); x < rect.x + rect.w * 0.95; x++) {
+        const k = (y * o.width + x) * 4 + 1;
+        error += (ideal[k]! - shown[k]!) ** 2;
+        contrastIdeal += Math.abs(ideal[k]! - ideal[k + 4]!);
+        contrastShown += Math.abs(shown[k]! - shown[k + 4]!);
+        n++;
+      }
+    return {
+      patches,
+      worstPatch: Math.max(...patches.flatMap((p) => p.want.map((v, i) => Math.abs(v - p.got[i]!)))),
+      psnr: 10 * Math.log10(255 ** 2 / (error / n)),
+      contrast: contrastShown / contrastIdeal,
+    };
+  };
+  const preview = compare(read(canvas));
+  let exported;
+  let colorSpace;
+  if (o.exportToo) {
+    const target = new BufferTarget();
+    const still = { plan: { ...plan, duration: 1 }, stateAt: () => state } as unknown as WorldSimulator;
+    await exportVideo({ renderer: r, sim: still, width: o.width, height: o.height, frameRate: 30, target });
+    const input = new Input({ source: new BufferSource(new Uint8Array(target.buffer!)), formats: ALL_FORMATS });
+    const track = (await input.getPrimaryVideoTrack())!;
+    colorSpace = await track.getColorSpace();
+    const sample = (await new VideoSampleSink(track).getSample(0.8))!;
+    // Chromium's decoder mislabels the colours under software rendering, so
+    // read the pixels with the colour space written in the file, as players do.
+    const bytes = new Uint8Array(sample.allocationSize());
+    const layout = await sample.copyTo(bytes);
+    const frame = new VideoFrame(bytes, { format: sample.format as VideoPixelFormat, codedWidth: sample.codedWidth, codedHeight: sample.codedHeight, timestamp: 0, layout, colorSpace });
+    sample.close();
+    exported = compare(read(frame, 0, 0, frame.displayWidth, frame.displayHeight));
+    frame.close();
+  }
+  r.dispose();
+  return { rect, preview, exported, colorSpace };
+}
+
+/** The image the app would give the renderer for a featured photo. */
+async function featuredImage(photo: HTMLCanvasElement, side: number): Promise<PhotoImage> {
+  const s = Math.min(1, side / Math.max(photo.width, photo.height));
+  return createImageBitmap(photo, { resizeWidth: Math.round(photo.width * s), resizeHeight: Math.round(photo.height * s), resizeQuality: 'high' });
+}
+
 declare global {
   interface Window {
     harness: {
@@ -387,12 +551,15 @@ declare global {
       init: typeof init;
       renderAt: typeof renderAt;
       coverage: typeof coverage;
+      pixels: typeof pixels;
+      heldCoverage: typeof heldCoverage;
       plan: () => ScenePlan | undefined;
       preview: typeof preview;
       exportClip: typeof exportClip;
       cropCheck: typeof cropCheck;
+      fidelity: typeof fidelity;
     };
   }
 }
 
-window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, plan: () => plan, preview, exportClip, cropCheck };
+window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, pixels, heldCoverage, plan: () => plan, preview, exportClip, cropCheck, fidelity };

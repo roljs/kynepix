@@ -45,7 +45,7 @@ export async function launch(env: Env, extra: Record<string, string> = {}): Prom
 }
 
 /** Scripts the answer of the next file dialog of a kind. */
-export function answer(env: Env, kind: 'photos' | 'folder' | 'music' | 'save', value: unknown) {
+export function answer(env: Env, kind: 'photos' | 'folder' | 'music' | 'save' | 'replace', value: unknown) {
   writeFileSync(path.join(env.dialogs, `${kind}.json`), JSON.stringify(value));
 }
 
@@ -121,7 +121,6 @@ export const listDir = (dir: string) => (existsSync(dir) ? readdirSync(dir) : []
 /** Creates a project and adds photos through the scripted file picker. */
 export async function newProjectWithPhotos(page: Page, env: Env, photos: string[]) {
   await page.getByRole('button', { name: 'New project' }).click();
-  await page.getByRole('tab', { name: /Photos/ }).click();
   answer(env, 'photos', photos);
   await page.getByRole('button', { name: 'Add photos…' }).click();
   await page.getByTestId('import-report').waitFor();

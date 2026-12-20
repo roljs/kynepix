@@ -19,9 +19,8 @@ test.beforeEach(() => {
 async function readyProject(page: Page) {
   await newProjectWithPhotos(page, env, TWELVE.slice(0, 5));
   await page.getByLabel('Project name').fill('Trip');
-  await page.getByRole('tab', { name: 'Template & Music' }).click();
+  await page.getByLabel('Time on each photo in seconds').fill('1');
   await page.getByLabel('Video length in seconds').fill('15');
-  await page.getByRole('tab', { name: 'Preview & Export' }).click();
   await expect(page.getByTestId('time')).toHaveText('0:00 / 0:15');
   await expect(page.getByTestId('preset-status')).not.toHaveText(/Checking/, { timeout: 120_000 });
   await page.getByLabel('Resolution').selectOption('720p');
@@ -77,6 +76,32 @@ test('the user is asked before an existing file is replaced', async () => {
   await expect(page.getByTestId('export-message')).toHaveText('Export cancelled. No file was saved.');
   expect(readFileSync(out, 'utf8')).toBe('my older video');
   expect(listDir(path.dirname(out))).toEqual(['Trip.mp4']);
+  await app.close();
+});
+
+test('the Cancel button stays in reach during an export, and closing the app mid-export leaves no file', async () => {
+  const { app, page } = await launch(env);
+  await readyProject(page);
+  answer(env, 'save', { path: out });
+  await page.getByRole('button', { name: 'Export video…' }).click();
+  await expect.poll(() => percent(page), { timeout: 600_000, intervals: [250] }).toBeGreaterThanOrEqual(5);
+  await expect(page.getByRole('button', { name: 'New project' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'My projects' })).toBeDisabled();
+  expect(listDir(path.dirname(out))).toHaveLength(1); // the partial file
+  await app.close();
+  expect(listDir(path.dirname(out))).toEqual([]);
+});
+
+test('the user is also asked when adding .mp4 to the name leads to an existing file', async () => {
+  writeFileSync(out, 'my older video');
+  const { app, page } = await launch(env);
+  await readyProject(page);
+  answer(env, 'save', { path: out.replace(/\.mp4$/, '') });
+  answer(env, 'replace', false);
+  await page.getByRole('button', { name: 'Export video…' }).click();
+  await expect(page.getByTestId('export-message')).toHaveText('Export cancelled: no file was chosen.');
+  expect(asked(env)).toContain('replace? Trip.mp4');
+  expect(readFileSync(out, 'utf8')).toBe('my older video');
   await app.close();
 });
 

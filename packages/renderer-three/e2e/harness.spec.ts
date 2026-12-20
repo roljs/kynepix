@@ -18,7 +18,8 @@ test('renders the planned camera view at a given time', async ({ page }) => {
   const t = (visit.holdStart + visit.holdEnd) / 2;
   const state = await page.evaluate((x) => window.harness.renderAt(x), t);
   expect(state.t).toBeCloseTo(t, 6);
-  expect(state.coverage).toBeGreaterThan(0.45);
+  // The held photo is alone on screen, filling the frame in one direction.
+  expect(Math.abs(state.coverage - (await page.evaluate((x) => window.harness.heldCoverage(x), t)))).toBeLessThan(0.02);
   expect(state.centreIsPhoto).toBe(true);
   if (screenshots) await expect(page.locator('#view')).toHaveScreenshot('hold-frame.png', { maxDiffPixelRatio: 0.02 });
 });
@@ -39,7 +40,7 @@ test('renders portrait and square videos', async ({ page }) => {
     await page.evaluate((o) => window.harness.init({ forceWebGL: true, aspect: o.aspect, width: o.w, height: o.h }), { aspect, w, h });
     const v = await page.evaluate(() => window.harness.plan()!.visits[0]!);
     const r = await page.evaluate((x) => window.harness.renderAt(x), (v.holdStart + v.holdEnd) / 2);
-    expect(r.coverage).toBeGreaterThan(0.5);
+    expect(Math.abs(r.coverage - (await page.evaluate((x) => window.harness.heldCoverage(x), (v.holdStart + v.holdEnd) / 2)))).toBeLessThan(0.02);
   }
 });
 
@@ -61,4 +62,37 @@ test('reports when the device has no usable 3D graphics', async ({ page }) => {
   const init = await page.evaluate(() => window.harness.init({ breakGraphics: true }));
   expect(init.ok).toBe(false);
   if (!init.ok) expect(init.error).toMatch(/cannot render Kynepix videos/);
+});
+
+// Scenarios: Colours of a held photo, Fine detail at 1080p, Colours in the exported file
+test('a held photo keeps its colours and fine detail, in the preview and in the exported file', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.evaluate(() => window.harness.init({ photos: 8, forceWebGL: true }));
+  const r = await page.evaluate(() => window.harness.fidelity({ width: 1920, height: 1080, forceWebGL: true, exportToo: true }));
+  expect(r.rect.h).toBeCloseTo(1080, 0); // full screen
+  expect(r.preview.worstPatch).toBeLessThanOrEqual(3);
+  expect(r.preview.contrast).toBeGreaterThan(0.95);
+  expect(r.exported!.worstPatch).toBeLessThanOrEqual(6);
+  expect(r.exported!.contrast).toBeGreaterThan(0.85);
+  expect(r.exported!.contrast).toBeLessThan(1.15);
+  expect(r.exported!.psnr).toBeGreaterThan(30);
+});
+
+// Photos that stand out from the surface cast shadows on their neighbours, but not on the one being shown.
+test('a held photo keeps its colours in every template', async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const [template, settings] of [
+    ['kinetic-mosaic', {}],
+    ['assembly-point', { shape: 'cylinder' }],
+    ['mobile', {}],
+    ['endless-stairs', { gravity: 'turning' }],
+    ['infinite-zoom', {}],
+    ['collage-plane', { shape: 'tunnel' }],
+  ] as const) {
+    await page.evaluate((o) => window.harness.init({ photos: 8, forceWebGL: true, ...o }), { template, settings: settings as Record<string, string> });
+    const r = await page.evaluate(() => window.harness.fidelity({ width: 1920, height: 1080, forceWebGL: true }));
+    expect(r.rect.h, template).toBeCloseTo(1080, 0);
+    expect(r.preview.worstPatch, template).toBeLessThanOrEqual(3);
+    expect(r.preview.contrast, template).toBeGreaterThan(0.95);
+  }
 });

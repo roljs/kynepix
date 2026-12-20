@@ -13,6 +13,8 @@ export interface Dialogs {
   openMusic(): Promise<string | null>;
   /** Save dialog. Replacing an existing file is confirmed by the system dialog. */
   saveVideo(defaultPath: string): Promise<string | null>;
+  /** Asks whether to replace a file the save dialog did not ask about. */
+  confirmReplace(file: string): Promise<boolean>;
 }
 
 const ext = (list: readonly string[]) => list.map((e) => e.slice(1));
@@ -53,6 +55,17 @@ export function systemDialogs(win: () => BrowserWindow | undefined): Dialogs {
       });
       return r.canceled || !r.filePath ? null : r.filePath;
     },
+    async confirmReplace(file) {
+      const r = await dialog.showMessageBox(parent(), {
+        type: 'warning',
+        message: `${path.basename(file)} already exists.`,
+        detail: 'Do you want to replace it?',
+        buttons: ['Replace', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      return r.response === 0;
+    },
   };
 }
 
@@ -80,6 +93,10 @@ export function scriptedDialogs(folder: string): Dialogs {
         if (!a.replace) return null;
       }
       return a.path;
+    },
+    async confirmReplace(file) {
+      await log(`replace? ${path.basename(file)}`);
+      return (await answer<boolean>('replace')) ?? false;
     },
   };
 }

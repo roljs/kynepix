@@ -1,8 +1,8 @@
 {
   "$schema": "./schema.json",
-  "formatVersion": "1.0.0",
+  "formatVersion": "1.1.0",
   "id": "collage-plane",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Collage Plane",
   "description": "All your photos on one giant collage. The camera flies from photo to photo while the collage tilts, bends, ripples and warps beneath it. Inspired by David Hockney's photo joiners and Victor Vasarely's warped grids.",
   "photoCount": { "min": 5, "max": 100 },
@@ -10,18 +10,22 @@
     "kind": "packed-plane",
     "margin": { "min": 0.025, "max": 0.05 },
     "maxCrop": 0.25,
-    "rowHeightJitter": { "min": 0, "max": 0.35 }
+    "rowHeightJitter": { "min": 0, "max": 0.35 },
+    "shape": "flat"
   },
   "choreography": {
     "kind": "shuffled-tour",
     "order": "shuffle",
     "maxAdjacentFraction": 0.5,
-    "holdFill": 0.86,
+    "holdFill": 1,
     "flight": {
       "pullBack": { "min": 1.5, "max": 2.8 },
       "arcHeight": { "min": 0.05, "max": 0.35 },
       "overshoot": { "min": 0.03, "max": 0.12 },
-      "roll": { "min": -10, "max": 10 }
+      "roll": { "min": -10, "max": 10 },
+      "height": 1,
+      "tilt": 0,
+      "loops": 0
     }
   },
   "motion": {
@@ -33,17 +37,99 @@
     ],
     "energyResponse": { "min": 0.45, "max": 1.6 },
     "stiffness": { "min": 0.8, "max": 1.3 },
-    "damping": { "min": 0.9, "max": 1.2 }
+    "damping": { "min": 0.9, "max": 1.2 },
+    "intensity": 1
   },
-  "timing": {
-    "minHold": 1.5,
-    "hold": { "min": 2.2, "max": 3.4 },
-    "move": { "min": 1.3, "max": 2.0 },
-    "suggestedLength": 60
-  },
+  "timing": { "minHold": 1.5, "hold": { "min": 2.2, "max": 3.4 }, "move": { "min": 1.3, "max": 2.0 }, "suggestedLength": 60 },
   "quality": {
     "high": { "surfaceResolution": 192, "shadows": true },
     "medium": { "surfaceResolution": 112, "shadows": true },
     "low": { "surfaceResolution": 56, "shadows": false }
-  }
+  },
+  "settings": [
+    {
+      "kind": "choice",
+      "id": "shape",
+      "label": "Collage shape",
+      "default": "flat",
+      "options": [
+        { "value": "flat", "label": "Flat", "set": { "layout.shape": "flat" } },
+        { "value": "arc", "label": "Semicircle", "set": { "layout.shape": "arc" } },
+        { "value": "cylinder", "label": "Around a cylinder", "set": { "layout.shape": "cylinder" } },
+        { "value": "tunnel", "label": "Inside a cylinder", "set": { "layout.shape": "tunnel" } },
+        { "value": "sphere", "label": "Around a sphere", "set": { "layout.shape": "sphere" } },
+        { "value": "surprise", "label": "Surprise me", "set": { "layout.shape": { "choices": ["flat", "arc", "cylinder", "tunnel", "sphere"] } } }
+      ]
+    },
+    {
+      "kind": "slider",
+      "id": "flight-height",
+      "label": "Camera height",
+      "ends": ["Low", "High"],
+      "min": 0.2,
+      "max": 2.5,
+      "step": 0.1,
+      "default": 1,
+      "path": "choreography.flight.height"
+    },
+    {
+      "kind": "slider",
+      "id": "camera-angle",
+      "label": "Camera angle",
+      "ends": ["From above", "Along the collage"],
+      "min": 0,
+      "max": 40,
+      "step": 5,
+      "default": 0,
+      "path": "choreography.flight.tilt"
+    },
+    {
+      "kind": "choice",
+      "id": "flight-path",
+      "label": "Flight path",
+      "default": "over",
+      "options": [
+        { "value": "over", "label": "Over the collage", "set": { "choreography.flight.loops": 0 } },
+        { "value": "mixed", "label": "Over and under", "set": { "choreography.flight.loops": 0.4 } },
+        { "value": "around", "label": "Mostly around and under", "set": { "choreography.flight.loops": 0.8 } }
+      ]
+    },
+    {
+      "kind": "choice",
+      "id": "motion",
+      "label": "Collage motion",
+      "default": "mixed",
+      "options": [
+        { "value": "mixed", "label": "A mix", "set": {} },
+        {
+          "value": "ripple",
+          "label": "Ripples",
+          "set": {
+            "motion.palette": [{ "kind": "ripple", "weight": 1, "strength": { "min": 0.25, "max": 0.7 }, "frequency": { "choices": [1.5, 2, 3, 4] } }]
+          }
+        },
+        { "value": "bend", "label": "Bends", "set": { "motion.palette": [{ "kind": "bend", "weight": 1, "strength": { "min": 0.3, "max": 0.8 } }] } },
+        { "value": "tilt", "label": "Tilts", "set": { "motion.palette": [{ "kind": "tilt", "weight": 1, "strength": { "min": 0.3, "max": 0.8 } }] } },
+        {
+          "value": "warp",
+          "label": "Warps",
+          "set": {
+            "motion.palette": [{ "kind": "warp", "weight": 1, "strength": { "min": 0.3, "max": 0.9 }, "frequency": { "min": 1, "max": 2.5 } }]
+          }
+        },
+        { "value": "still", "label": "Still", "set": { "motion.palette": [{ "kind": "none", "weight": 1, "strength": 0 }] } }
+      ]
+    },
+    {
+      "kind": "slider",
+      "id": "motion-strength",
+      "label": "Motion strength",
+      "ends": ["Gentle", "Strong"],
+      "min": 0.2,
+      "max": 2,
+      "step": 0.1,
+      "default": 1,
+      "path": "motion.intensity"
+    }
+  ]
 }
