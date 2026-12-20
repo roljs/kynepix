@@ -33,6 +33,10 @@ jobs:
       - run: pnpm build
       - name: Build the disk images
         run: pnpm --filter @kynepix/desktop dist
+        env:
+          # electron-builder leaves apps in pull requests unsigned, to protect certificates.
+          # There is none here: the signature is ad-hoc, and Macs refuse the app without it.
+          CSC_FOR_PULL_REQUEST: 'true'
       - name: Install from the disk image
         run: |
           ls -la apps/desktop/release/*.dmg
