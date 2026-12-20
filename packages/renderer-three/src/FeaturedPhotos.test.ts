@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ScenePlan } from '@kynepix/core';
 import { FeaturedPhotos, featuredWindows } from './FeaturedPhotos';
 import type { PhotoImage } from './KynepixRenderer';
@@ -65,5 +65,36 @@ describe('full-resolution photos for export', () => {
     });
     await featured.prepare(0);
     expect(log).toEqual([]);
+  });
+
+  // Scenario: Photo of a large project
+  it('in the preview, shows a photo at once and a sharper one when it is made', async () => {
+    const log: string[] = [];
+    const onReady = vi.fn();
+    const asked: string[] = [];
+    const featured = new FeaturedPhotos(
+      plan,
+      { setPhotoImage: (id, image) => void log.push(`${id}=${(image as unknown as { name: string }).name}`) },
+      new Map(['a', 'b'].map((id) => [id, img(`${id}-small`)])),
+      async () => undefined,
+      {
+        load: async (id) => {
+          asked.push(id);
+          return img(`${id}-sharp`);
+        },
+        onReady,
+      },
+    );
+    await featured.prepare(1);
+    expect(log).toEqual([]);
+    await vi.waitFor(() => expect(log).toEqual(['a=a-sharp']));
+    expect(onReady).toHaveBeenCalledOnce();
+    expect(asked).toEqual(['a', 'b']); // the next one is made ahead
+    // Passed by quickly: not made.
+    await featured.prepare(9);
+    await featured.prepare(4);
+    await vi.waitFor(() => expect(log).toContain('b=b-sharp'));
+    expect(log.filter((x) => x === 'a=a-sharp')).toHaveLength(1);
+    featured.dispose();
   });
 });

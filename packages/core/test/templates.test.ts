@@ -39,8 +39,8 @@ describe('every template and setting', () => {
     }
   });
 
-  it.each(variations)('%s: plans 5 and 100 photos, the same way every time', (_, t, settings) => {
-    for (const n of [5, 100]) {
+  it.each(variations)('%s: plans 5 and 200 photos, the same way every time', (_, t, settings) => {
+    for (const n of [5, 200]) {
       const p = plan(t, n, 11, settings);
       expect(new Set(p.visits.map((v) => v.photoId)).size).toBe(n);
       expect(JSON.stringify(plan(t, n, 11, settings))).toBe(JSON.stringify(p));
@@ -126,7 +126,7 @@ describe('templates keep their essence', () => {
   });
 
   // Scenarios: Photo comes to rest, Machine in motion
-  it.each([5, 24, 100])('Mobile: %i photos ride on turning wheels, and each is still and in front when it is visited', (n) => {
+  it.each([5, 24, 200])('Mobile: %i photos ride on turning wheels, and each is still and in front when it is visited', (n) => {
     const p = plan(byId('mobile'), n, 1);
     const sim = new WorldSimulator(p);
     const machine = p.machine!;

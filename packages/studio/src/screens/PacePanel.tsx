@@ -1,5 +1,5 @@
 // Pace and music: time on each photo, video length, soundtrack.
-import { DEFAULT_HOLD_SECONDS, isSlideId, MAX_FADE_SECONDS, MAX_HOLD_SECONDS, MIN_HOLD_SECONDS, musicLeads, REACTION_STYLES, type MusicAnalysis, type MusicFade, type Project, type Reaction, type ReactionStyle, type ScenePlan } from '@kynepix/core';
+import { DEFAULT_HOLD_SECONDS, fitsMusic, isSlideId, MAX_FADE_SECONDS, MAX_HOLD_SECONDS, MAX_LENGTH, MIN_HOLD_SECONDS, MIN_LENGTH, REACTION_STYLES, reactsToMusic, type MusicAnalysis, type MusicFade, type Project, type Reaction, type ReactionStyle, type ScenePlan } from '@kynepix/core';
 import { Icon } from '../components/icons';
 import { Slider } from '../components/Slider';
 import { Step } from '../components/Step';
@@ -18,7 +18,9 @@ interface Props {
   onRemoveMusic: () => void;
   onRelinkMusic: () => void;
   onFade: (fade: MusicFade) => void;
-  /** Whether the music sets the pace and photos react to it. */
+  /** Whether the music sets the pace and the length of the video. */
+  onFit: (on: boolean) => void;
+  /** Whether photos react to the music while they are shown. */
   onReactive: (on: boolean) => void;
   onReaction: (reaction: Reaction) => void;
   onHold: (seconds: number) => void;
@@ -38,10 +40,10 @@ const REACTIONS: Record<ReactionStyle, string> = {
 
 const seconds = (s: number) => (s === 0 ? 'Off' : `${s} s`);
 
-export function PacePanel({ project, music, musicMessage, analysis, plan, locked, onAddMusic, onRemoveMusic, onRelinkMusic, onFade, onReactive, onReaction, onHold, onLength }: Props) {
+export function PacePanel({ project, music, musicMessage, analysis, plan, locked, onAddMusic, onRemoveMusic, onRelinkMusic, onFade, onFit, onReactive, onReaction, onHold, onLength }: Props) {
   const hold = project.holdSeconds ?? DEFAULT_HOLD_SECONDS;
   const planDuration = plan?.duration;
-  const leads = musicLeads(project);
+  const [fits, reacts] = [fitsMusic(project), reactsToMusic(project)];
   const songLength = music.status === 'ready' ? music.loaded.buffer.duration : undefined;
   const visits = plan?.visits.filter((v) => !isSlideId(v.photoId)) ?? [];
   const holds = visits.map((v) => v.holdEnd - v.holdStart);
@@ -50,7 +52,17 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
   const length = project.length ?? Math.round(planDuration ?? 60);
   return (
     <Step id="pace" name="Pace and music" number="04" title="Pace and music" summary={'name' in music ? music.name : 'No music'}>
-      {leads ? (
+      {project.music && (
+        <div className="segmented" role="group" aria-label="Pace">
+          <button aria-pressed={fits} disabled={locked} onClick={() => onFit(true)}>
+            Fit the song
+          </button>
+          <button aria-pressed={!fits} disabled={locked} onClick={() => onFit(false)}>
+            My own timing
+          </button>
+        </div>
+      )}
+      {fits ? (
         <div className="paced" data-testid="music-pace">
           <strong>The music sets the pace</strong>
           <span>
@@ -75,8 +87,8 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
             label="Video length"
             name="Video length in seconds"
             output={project.length === undefined ? (planDuration === undefined ? 'Fits your photos' : `${formatTime(length)} · fits your photos`) : formatTime(length)}
-            min={15}
-            max={600}
+            min={MIN_LENGTH}
+            max={Math.min(MAX_LENGTH, Math.max(600, Math.ceil((1.5 * (planDuration ?? 0)) / 300) * 300, length))}
             step={5}
             value={length}
             disabled={locked}
@@ -98,7 +110,7 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
             {music.status === 'none' && (
               <>
                 <strong>No music.</strong>
-                <span>Add a track. It can set the pace and move your photos, or just play along.</span>
+                <span>Add a track. The video can fit the song, or the song your own timing.</span>
               </>
             )}
             {music.status === 'loading' && <span>Reading {music.name}…</span>}
@@ -113,22 +125,22 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
                 </strong>
                 {planDuration !== undefined && songLength !== undefined && (
                   <span data-testid="song-length">
-                    {leads
+                    {fits
                       ? `The video follows the song: ${formatTime(planDuration)}.`
                       : songLength > planDuration + 0.5
-                        ? `Plays along until the video ends at ${formatTime(planDuration)}.`
+                        ? `The song stops when the video ends at ${formatTime(planDuration)}.`
                         : songLength < planDuration - 0.5
-                          ? `The song ends at ${formatTime(songLength)}; the rest of the video is silent.`
-                          : 'Plays along.'}
+                          ? `The song repeats until the video ends at ${formatTime(planDuration)}.`
+                          : 'The song is as long as the video.'}
                   </span>
                 )}
               </>
             )}
           </div>
         </div>
-        {leads && music.status === 'ready' && analysis && !analysis.beatReliable && (
+        {(fits || reacts) && music.status === 'ready' && analysis && !analysis.beatReliable && (
           <p className="message warn" data-testid="beat-unavailable">
-            Beat sync isn’t available for this track: Kynepix couldn’t find a steady beat, so the camera sets off at the template’s own times, and photos react to whatever stands out in the sound.
+            Beat sync isn’t available for this track: Kynepix couldn’t find a steady beat{fits ? ', so the camera sets off at the template’s own times' : ''}.{reacts ? ' Photos react to whatever stands out in the sound.' : ''}
           </p>
         )}
         {musicMessage && (
@@ -155,13 +167,13 @@ export function PacePanel({ project, music, musicMessage, analysis, plan, locked
       {project.music && (
         <div className="sound" role="group" aria-label="Sound">
           <label className="switch">
-            <input type="checkbox" checked={leads} disabled={locked} onChange={(e) => onReactive(e.target.checked)} />
+            <input type="checkbox" checked={reacts} disabled={locked} onChange={(e) => onReactive(e.target.checked)} />
             <span>
               <strong>React to the sound</strong>
-              <span className="hint">{leads ? 'The song sets the pace, and full-screen photos move with it' : 'The song only plays along'}</span>
+              <span className="hint">{reacts ? 'Photos move with the music while they are shown full screen' : 'Photos stay still while they are shown'}</span>
             </span>
           </label>
-          {leads && (
+          {reacts && (
             <>
               <label className="field">
                 <span>Each photo</span>

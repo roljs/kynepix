@@ -5,7 +5,7 @@ import { isSlideId, musicGain, SLIDE_IDS, WorldSimulator, outputSize, type Proje
 import { exportVideo, FeaturedPhotos, heldPhotoSide, KynepixRenderer, type ExportProgress, type PhotoImage } from '@kynepix/renderer-three';
 import { StreamTarget, type StreamTargetChunk } from 'mediabunny';
 import { bridge } from './bridge';
-import { decodeBitmap, WORKING_SIZE } from './photos';
+import { sharpPhoto } from './photos';
 import { slidePicture, slidePictures } from './slides';
 
 export interface ExportRequest {
@@ -31,10 +31,7 @@ export async function runExport(r: ExportRequest): Promise<string> {
   const featured = new FeaturedPhotos(r.plan, renderer, images, async (photoId) => {
     if (isSlideId(photoId)) return slidePicture(r.project.slides![photoId === SLIDE_IDS.opening ? 'opening' : 'closing']!, width, height);
     const photo = photos.get(photoId);
-    const side = heldPhotoSide(r.plan, photoId, height);
-    // A photo smaller than its place on screen gains nothing, unless its working image was scaled down.
-    if (!photo || Math.max(photo.width, photo.height) <= Math.min(side, WORKING_SIZE)) return undefined;
-    return (await decodeBitmap(photo.path, await bridge.readFile(photo.path), side)).image;
+    return photo && sharpPhoto(photo, r.images.get(photoId), heldPhotoSide(r.plan, photoId, height));
   });
   const id = await bridge.export.begin(r.destination).catch((err: unknown) => {
     renderer.dispose();
@@ -49,7 +46,7 @@ export async function runExport(r: ExportRequest): Promise<string> {
       height,
       frameRate: r.project.export.frameRate,
       audio: r.music,
-      volume: (t) => musicGain(r.project.musicFade, Math.min(r.plan.duration, r.music?.duration ?? Infinity), t),
+      volume: (t) => musicGain(r.project.musicFade, r.plan.duration, t),
       target: new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 }),
       signal: r.signal,
       beforeFrame: (t) => featured.prepare(t),

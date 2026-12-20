@@ -6,7 +6,10 @@ Four things the owner asked for on 19 December 2026: videos need an opening and 
 
 - Title and outro slides: text on a coloured background, shown as the first and the last photo of the video.
 - The soundtrack fades in and out over times the user chooses.
-- The user chooses whether the video reacts to the sound at all. If not, the soundtrack plays along to the video that would be made without it.
+- The user chooses whether photos react to the sound at all.
+- With music, the user chooses between a video that fits the song and their own timing. The song then stops with the video, or repeats until it ends.
+- Up to 200 photos instead of 100, and videos of up to 1 hour instead of 10 minutes.
+- The preview can be shown on the whole screen.
 - The user chooses how photos react to the sound, from seven ways, and how strongly. Only the photo shown full screen reacts. Ripples run from its middle to its edges, and sound levels stand on it.
 - Transitions between photos no longer surge with the beat or get stronger and faster with louder music: they are smooth.
 - The sections of the panel beside the preview can be closed.
@@ -22,6 +25,8 @@ Four things the owner asked for on 19 December 2026: videos need an opening and 
 
 - `music-sync`: fades; whether, how and how strongly photos react to the sound; smooth transitions.
 - `scene-planning`: how slides are placed in a video; when the music decides its length.
+- `photo-import` and all templates: up to 200 photos.
+- `scene-rendering`: the full-screen preview, and sharp photos in large projects.
 - `studio-interface`: where all this is set, and sections that close.
 - `templates/mobile`: the new structure and its settings.
 - `templates/collage-plane`: bending no longer follows the music.

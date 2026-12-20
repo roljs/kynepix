@@ -69,8 +69,9 @@ describe('scene plan', () => {
     expect(JSON.stringify(plan({ seed: 1 }))).not.toBe(JSON.stringify(plan({ seed: 2 })));
   });
 
-  it('refuses photo counts outside 5..100', () => {
-    expect(() => generatePlan(template, { photos: photos(4), seed: 1, aspect: '16:9' })).toThrow(/5 to 100/);
+  it('refuses photo counts outside 5..200', () => {
+    expect(() => generatePlan(template, { photos: photos(4), seed: 1, aspect: '16:9' })).toThrow(/5 to 200/);
+    expect(() => generatePlan(template, { photos: photos(201), seed: 1, aspect: '16:9' })).toThrow(/5 to 200/);
   });
 });
 
@@ -119,10 +120,17 @@ describe('duration', () => {
     expect(plan({ n: 10, length: 45 }).duration).toBe(45);
   });
 
-  it('defaults to the template suggestion and clamps to 15 s..10 min', () => {
+  it('defaults to the template suggestion and clamps to 15 s..1 h', () => {
     expect(plan({}).duration).toBe(template.timing.suggestedLength);
     expect(plan({ n: 5, length: 3 }).duration).toBe(15);
-    expect(plan({ length: 5000 }).duration).toBe(600);
+    expect(plan({ length: 5000 }).duration).toBe(3600);
+  });
+
+  // Scenario: Many photos for a long time
+  it('is long enough for 200 photos of 10 seconds', () => {
+    const p = plan({ n: 200, holdSeconds: 10 });
+    expect(p.visits).toHaveLength(200);
+    for (const v of p.visits) expect(v.holdEnd - v.holdStart).toBeGreaterThan(9.999);
   });
 
   // Scenario: Song too short for the photos

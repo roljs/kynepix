@@ -3,6 +3,8 @@
 import { z } from 'zod';
 import { ANALYSIS_VERSION, type MusicAnalysis } from '../music/analyze';
 import { MAX_FADE_SECONDS } from '../music/fade';
+import { MAX_PHOTOS } from '../plan/limits';
+import { MAX_LENGTH, MIN_LENGTH } from '../plan/timing';
 import { REACTION_STYLES, type AspectRatio, type PhotoInfo, type PlanInputs } from '../plan/types';
 import { isSeed } from '../random/pcg';
 import type { RollState } from '../plan/reroll';
@@ -107,7 +109,7 @@ export const projectSchema = z.strictObject({
   createdAt: z.number(),
   updatedAt: z.number(),
   appVersion: z.string(),
-  photos: z.array(projectPhotoSchema).max(100),
+  photos: z.array(projectPhotoSchema).max(MAX_PHOTOS),
   templateId: z.string(),
   templateVersion: z.string().optional(),
   roll: z.strictObject({
@@ -122,8 +124,8 @@ export const projectSchema = z.strictObject({
   /** The user's settings for each template they changed, by template id. */
   templateSettings: z.record(z.string(), z.record(z.string(), z.union([z.string(), z.number()]))).optional(),
   aspect: z.enum(ASPECT_RATIOS),
-  /** Video length in seconds when there is no music. */
-  length: z.number().min(15).max(600).optional(),
+  /** Video length in seconds when the music does not set it. */
+  length: z.number().min(MIN_LENGTH).max(MAX_LENGTH).optional(),
   allowShortHolds: z.boolean(),
   /** Seconds each photo is held. Absent in older projects: the template's own timing. */
   holdSeconds: z.number().min(MIN_HOLD_SECONDS).max(MAX_HOLD_SECONDS).optional(),
@@ -138,7 +140,9 @@ export const projectSchema = z.strictObject({
   slides: z.strictObject({ opening: slideSchema.optional(), closing: slideSchema.optional() }).optional(),
   /** Seconds the soundtrack fades. */
   musicFade: z.strictObject({ in: z.number().min(0).max(MAX_FADE_SECONDS), out: z.number().min(0).max(MAX_FADE_SECONDS) }).optional(),
-  /** Whether the music sets the pace and photos react to it. Absent: yes. Otherwise it only plays along. */
+  /** Whether the music sets the pace and the length of the video. Absent: yes. Otherwise the song ends with the video or repeats. */
+  fitMusic: z.boolean().optional(),
+  /** Whether photos react to the music while they are shown. Absent: yes. */
   audioReactive: z.boolean().optional(),
   /** How photos react to the sound. */
   reaction: z.strictObject({ style: z.enum(REACTION_STYLES), strength: z.number().min(0).max(2) }).optional(),
@@ -187,7 +191,9 @@ export function parseProject(data: unknown): ParseResult {
   }
   const r = projectSchema.safeParse(data);
   if (!r.success) return { ok: false, error: r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') };
-  return { ok: true, project: r.data };
+  // For a short time, one switch was for both the pace and the reaction.
+  const project = r.data.audioReactive === false && r.data.fitMusic === undefined ? { ...r.data, fitMusic: false } : r.data;
+  return { ok: true, project };
 }
 
 /** Roll state with numeric move indices, as the planner expects. */
@@ -219,8 +225,10 @@ function slideInfo(project: Project, kind: SlideKind): PhotoInfo | undefined {
   return project.slides?.[kind]?.on ? { id: SLIDE_IDS[kind], ...outputSize('1080p', project.aspect) } : undefined;
 }
 
-/** Whether the project's music decides the pace and moves the picture, rather than only playing along. */
-export const musicLeads = (project: Project): boolean => project.music !== undefined && project.audioReactive !== false;
+/** Whether the project's music sets the pace and the length of the video. */
+export const fitsMusic = (project: Project): boolean => project.music !== undefined && project.fitMusic !== false;
+/** Whether photos react to the project's music while they are shown. */
+export const reactsToMusic = (project: Project): boolean => project.music !== undefined && project.audioReactive !== false;
 
 /** Planner inputs for a project. `music` must be the project's current analysis when it has music. */
 export function planInputsFor(project: Project, music: MusicAnalysis | undefined, quality: PlanInputs['quality'] = 'high'): PlanInputs {
@@ -232,7 +240,10 @@ export function planInputsFor(project: Project, music: MusicAnalysis | undefined
     aspect: project.aspect as AspectRatio,
     length: project.length,
     holdSeconds: project.holdSeconds,
-    music: musicLeads(project) ? music : undefined,
+    // Music that only plays along leaves no trace in the plan.
+    music: fitsMusic(project) || reactsToMusic(project) ? music : undefined,
+    fitMusic: fitsMusic(project),
+    reacts: reactsToMusic(project),
     musicFade: project.musicFade,
     reaction: project.reaction,
     slides: { opening: slideInfo(project, 'opening'), closing: slideInfo(project, 'closing') },

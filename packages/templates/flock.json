@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "name": "Flock",
   "description": "Birds, or fish, that fit together like a puzzle and travel as one flock. The camera flies from one to the next, and each opens into one of your photos. Inspired by M.C. Escher's bird and fish tessellations.",
-  "photoCount": { "min": 5, "max": 100 },
+  "photoCount": { "min": 5, "max": 200 },
   "layout": {
     "kind": "flock",
     "creature": "birds",

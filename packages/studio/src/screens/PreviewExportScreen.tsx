@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ASPECT_RATIOS,
+  fitsMusic,
+  MAX_LENGTH,
   MIN_HOLD_SECONDS,
   FRAME_RATES,
   RESOLUTIONS,
   WorldSimulator,
   musicGain,
-  musicLeads,
   outputSize,
   rerollMove,
   rerollVideo,
@@ -40,6 +41,8 @@ import {
 import { Icon } from '../components/icons';
 import { bridge, messageOf, randomSeed } from '../lib/bridge';
 import { runExport } from '../lib/exportRun';
+import { sharpPhoto } from '../lib/photos';
+import { useFullScreen } from '../lib/fullScreen';
 import { formatTime } from '../lib/format';
 import type { LoadedMusic } from '../lib/music';
 import { templateDemo } from '../lib/placeholders';
@@ -77,6 +80,7 @@ let speedPromise: Promise<ExportSpeed | undefined> | undefined;
 
 export function PreviewExportScreen({ project, template, adding, showing: wanted, onShow, update, planResult, blocker, exportBlocker, onExporting, images, peek, music, onGoTo }: Props) {
   const areaRef = useRef<HTMLDivElement>(null);
+  const viewerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [renderer, setRenderer] = useState<KynepixRenderer | null>(null);
@@ -150,6 +154,9 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
   const peeking = useRef<SlideKind | undefined>(undefined);
   const timeOf = (kind: SlideKind, duration: number) => (kind === 'opening' ? 0 : duration);
   const fade = project.musicFade;
+  const featuredRef = useRef<FeaturedPhotos | null>(null);
+  const photosRef = useRef(project.photos);
+  photosRef.current = project.photos;
   const fadeRef = useRef(fade);
   fadeRef.current = fade;
 
@@ -160,16 +167,36 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
     const changedView = shownBefore.current !== showing;
     shownBefore.current = showing;
     renderer.setPlan(shownPlan, shownImages);
-    const featured = new FeaturedPhotos(shownPlan, renderer, shownImages, async (id) => {
-      const image = shownImages.get(id) as ImageBitmap | HTMLCanvasElement | undefined;
-      if (!image) return undefined;
-      const s = heldPhotoSide(shownPlan, id, sizeRef.current.height) / Math.max(image.width, image.height);
-      if (s >= 1) return undefined;
-      return createImageBitmap(image, { resizeWidth: Math.round(image.width * s), resizeHeight: Math.round(image.height * s), resizeQuality: 'high' });
-    });
+    const featured = new FeaturedPhotos(
+      shownPlan,
+      renderer,
+      shownImages,
+      async (id) => {
+        const image = shownImages.get(id) as ImageBitmap | HTMLCanvasElement | undefined;
+        if (!image) return undefined;
+        const s = heldPhotoSide(shownPlan, id, sizeRef.current.height) / Math.max(image.width, image.height);
+        if (s >= 1) return undefined;
+        return createImageBitmap(image, { resizeWidth: Math.round(image.width * s), resizeHeight: Math.round(image.height * s), resizeQuality: 'high' });
+      },
+      {
+        // Photos kept smaller than they are shown: made again from their files.
+        load: async (id) => {
+          const image = shownImages.get(id);
+          const photo = showing === 'video' ? photosRef.current.find((x) => x.id === id) : undefined;
+          const side = heldPhotoSide(shownPlan, id, sizeRef.current.height);
+          if (!image || !photo || Math.max(image.width, image.height) >= side) return undefined;
+          return sharpPhoto(photo, image, side);
+        },
+        onReady: () => {
+          if (!p.isPlaying) void p.drawAt(p.time);
+        },
+      },
+    );
+    featuredRef.current = featured;
     const p: PreviewPlayer = new PreviewPlayer(renderer, new WorldSimulator(shownPlan), {
       audio: audioRef.current && shownMusic ? audioRef.current : undefined,
-      volume: (t) => musicGain(fadeRef.current, Math.min(shownPlan.duration, shownMusic?.buffer.duration ?? Infinity), t),
+      songLength: shownMusic?.buffer.duration,
+      volume: (t) => musicGain(fadeRef.current, shownPlan.duration, t),
       beforeFrame: (t) => featured.prepare(t),
       onFrame: setTime,
       onEnded: () => {
@@ -225,6 +252,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
   useEffect(() => {
     if (!renderer) return;
     renderer.setSize(size.width, size.height);
+    featuredRef.current?.renew(); // made for the size before
     if (player) void player.drawAt(player.time);
   }, [renderer, player, size.width, size.height]);
 
@@ -270,6 +298,8 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
       await player.play();
     }
   };
+
+  const full = useFullScreen(viewerRef, playing, () => void togglePlay());
 
   const startExport = async () => {
     if (!plan || exportBlocker) return;
@@ -325,7 +355,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
   /** Shortens the time on each photo to what fits, or accepts holds below the minimum. */
   const shortenHolds = (w: NonNullable<typeof warning>) =>
     update((p) => {
-      if (musicLeads(p) || p.holdSeconds === undefined) return { ...p, allowShortHolds: true };
+      if (fitsMusic(p) || p.holdSeconds === undefined) return { ...p, allowShortHolds: true };
       const fits = Math.floor((p.holdSeconds - (w.needed - w.available) / p.photos.length) * 2) / 2;
       return fits >= MIN_HOLD_SECONDS ? { ...p, holdSeconds: fits } : { ...p, holdSeconds: MIN_HOLD_SECONDS, allowShortHolds: true };
     });
@@ -372,12 +402,13 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
         )}
       </header>
 
-      <div className="stage-area" ref={areaRef}>
-        <div className="stage" style={size.css}>
-          <canvas ref={canvasRef} data-testid="preview" data-seed={project.roll.seed} data-showing={showing} />
-          {showing === 'video' && (blocker || warning) && <div className="stage-overlay" />}
-          {showing === 'template' && template && <span className="stage-label">{template.name} · placeholder pictures</span>}
-        </div>
+      <div className={`viewer${full.on ? ' full' : ''}${full.idle ? ' idle' : ''}`} ref={viewerRef} data-testid="viewer">
+        <div className="stage-area" ref={areaRef}>
+          <div className="stage" style={size.css} onDoubleClick={() => !exporting && shownPlan && full.toggle()}>
+            <canvas ref={canvasRef} data-testid="preview" data-seed={project.roll.seed} data-showing={showing} />
+            {showing === 'video' && (blocker || warning) && <div className="stage-overlay" />}
+            {showing === 'template' && template && <span className="stage-label">{template.name} · placeholder pictures</span>}
+          </div>
       </div>
       {music && <audio ref={audioRef} src={music.url} preload="auto" />}
 
@@ -404,6 +435,10 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
         <span className="time" data-testid="time">
           {formatTime(time)} / {formatTime(duration)}
         </span>
+        <button className="full-screen" onClick={full.toggle} disabled={!shownPlan || !!exporting} aria-label={full.on ? 'Leave full screen' : 'Full screen'} title={full.on ? 'Leave full screen (Esc)' : 'Full screen'}>
+          <Icon name={full.on ? 'shrink' : 'expand'} size={18} />
+        </button>
+      </div>
       </div>
 
       {blocker && (
@@ -414,14 +449,15 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
       {warning && (
         <div className="message warn" role="alert" data-testid="timing-warning">
           <p>
-            {musicLeads(project) ? 'The song is too short for all photos' : 'The video is too short for all photos'}: they need at least {Math.ceil(warning.needed)} seconds in total
-            {project.holdSeconds !== undefined && !musicLeads(project) ? ` at ${project.holdSeconds} s each` : ''}, and there are {Math.floor(warning.available)}.
+            {fitsMusic(project) ? 'The song is too short for all photos' : 'The video is too short for all photos'}: they need at least {Math.ceil(warning.needed)} seconds in total
+            {project.holdSeconds !== undefined && !fitsMusic(project) ? ` at ${project.holdSeconds} s each` : ''}, and there are {Math.floor(warning.available)}.
           </p>
           <div className="toolbar">
             {warning.options.includes('shorter-holds') && <button onClick={() => shortenHolds(warning)}>Show photos for less time</button>}
-            {warning.options.includes('longer-length') && warning.needed <= 600 && (
-              <button onClick={() => update((p) => ({ ...p, length: Math.min(600, Math.ceil(warning.needed / 5) * 5) }))}>Make the video longer</button>
+            {warning.options.includes('longer-length') && warning.needed <= MAX_LENGTH && (
+              <button onClick={() => update((p) => ({ ...p, length: Math.min(MAX_LENGTH, Math.ceil(warning.needed / 5) * 5) }))}>Make the video longer</button>
             )}
+            {fitsMusic(project) && <button onClick={() => update((p) => ({ ...p, fitMusic: false, allowShortHolds: false }))}>Use my own timing and repeat the song</button>}
             {warning.options.includes('different-music') && <button onClick={() => onGoTo('pace')}>Choose different music</button>}
             {warning.options.includes('remove-photos') && <button onClick={() => onGoTo('photos')}>Remove some photos</button>}
           </div>

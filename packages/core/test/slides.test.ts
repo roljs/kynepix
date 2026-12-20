@@ -1,6 +1,6 @@
 // specs/title-slides and specs/music-sync: slides, fades and reactions.
 import { describe, expect, it } from 'vitest';
-import { analyzeMusic, createProject, defaultSlide, musicGain, musicLeads, parseProject, planInputsFor, reactionStyles, SLIDE_IDS, type Project } from '../src/index';
+import { analyzeMusic, createProject, defaultSlide, fitsMusic, musicGain, parseProject, planInputsFor, reactionStyles, SLIDE_IDS, type Project } from '../src/index';
 import { generatePlan } from '../src/plan/planner';
 import { REACTION_STYLES, type MusicTiming, type PlanInputs } from '../src/plan/types';
 import { WorldSimulator } from '../src/sim/world';
@@ -45,8 +45,8 @@ describe('title and outro slides', () => {
   });
 
   it('do not count as photos', () => {
-    expect(() => make('collage-plane', { photos: photos(4), slides })).toThrow('needs 5 to 100 photos');
-    expect(make('collage-plane', { photos: photos(100), slides }).photos.length).toBe(102);
+    expect(() => make('collage-plane', { photos: photos(4), slides })).toThrow('needs 5 to 200 photos');
+    expect(make('collage-plane', { photos: photos(200), slides }).photos.length).toBe(202);
   });
 
   // Scenario: Slide turned off
@@ -185,16 +185,53 @@ describe('reactions to the sound', () => {
     expect(new WorldSimulator(p).stateAt(1).reaction).toBeUndefined();
   });
 
-  // Scenario: Music only plays along
-  it('when the project is not to react, the plan is the one without music', () => {
-    const project: Project = { ...createProject({ id: 'p', name: 'P', now: 0, seed: 3, appVersion: '1' }), holdSeconds: 4 };
-    const music = { path: 'a.mp3', fingerprint: { size: 1, modifiedMs: 1 } } as Project['music'];
-    expect(musicLeads(project)).toBe(false);
-    expect(musicLeads({ ...project, music })).toBe(true);
-    expect(musicLeads({ ...project, music, audioReactive: false })).toBe(false);
-    const analysis = { ...song, version: 3, tempo: 120, confidence: 1 } as never;
-    expect(planInputsFor({ ...project, music, audioReactive: false }, analysis)).toEqual(planInputsFor(project, undefined));
-    expect(planInputsFor({ ...project, music }, analysis).music).toBe(analysis);
+  const project: Project = { ...createProject({ id: 'p', name: 'P', now: 0, seed: 3, appVersion: '1' }), holdSeconds: 4 };
+  const music = { path: 'a.mp3', fingerprint: { size: 1, modifiedMs: 1, headHash: '0'.repeat(64) } } as Project['music'];
+  const analysis = { ...song, version: 3, tempo: 120, confidence: 1 } as never;
+
+  // Scenario: Song that leaves no trace
+  it('with the own timing and no reaction, the plan is the one without music', () => {
+    const off = { ...planInputsFor({ ...project, music, fitMusic: false, audioReactive: false }, analysis), photos: photos(8) };
+    const none = { ...planInputsFor(project, undefined), photos: photos(8) };
+    expect(generatePlan(byId('flock'), off)).toEqual(generatePlan(byId('flock'), none));
+  });
+
+  it('a project saved while one switch did both keeps its own timing', () => {
+    const read = (p: Project) => {
+      const r = parseProject(JSON.parse(JSON.stringify(p)));
+      if (!r.ok) throw new Error(r.error);
+      return fitsMusic(r.project);
+    };
+    expect([read({ ...project, music }), read({ ...project, music, audioReactive: false }), read({ ...project, music, audioReactive: false, fitMusic: true })]).toEqual([true, false, true]);
+  });
+
+  // Scenario: Reaction turned off
+  it('turning the reaction off changes no times and no moves', () => {
+    for (const inputs of [{ music: song }, { music: song, fitMusic: false, length: 90 }]) {
+      const [on, off] = [make('collage-plane', inputs), make('collage-plane', { ...inputs, reacts: false })];
+      expect([off.duration, off.visits, off.moves]).toEqual([on.duration, on.visits, on.moves]);
+      expect(reactionStyles(on).some(Boolean)).toBe(true);
+      expect(reactionStyles(off).some(Boolean)).toBe(false);
+    }
+  });
+
+  // Scenarios: Own timing with a song, Song shorter than the video, Song longer than the video
+  it('with the own timing, photos react to the song as it repeats or stops early', () => {
+    const own = { music: song, fitMusic: false, musicFade: { in: 2, out: 4 }, reaction: { style: 'levels', strength: 1 } } as const;
+    for (const length of [40, 150]) {
+      const [p, without] = [make('collage-plane', { ...own, length }), make('collage-plane', { length })];
+      expect(p.duration).toBe(length);
+      expect([p.visits, p.moves]).toEqual([without.visits, without.moves]);
+      const { pulses, levels } = p.music;
+      expect(pulses!.length).toBe(length * 2);
+      pulses!.forEach(([t], i) => expect(t).toBeCloseTo(i / 2));
+      expect(levels!.ranges[0]!.length).toBe(length * 10 + 1);
+      // Quiet only at the ends of the video, not where the song starts again.
+      expect(pulses![0]![1]).toBe(0);
+      expect(pulses!.at(-1)![1]).toBeLessThan(0.1);
+      if (length > 120) for (const i of [119, 120, 121]) expect(pulses![i]![1]).toBeCloseTo(pulses![60]![1]);
+      for (const t of [12, 72, 132].filter((x) => x < length - 4)) expect(levels!.ranges[2]![t * 10]).toBeCloseTo(song.levels!.ranges[2]![120]!, 5);
+    }
   });
 });
 

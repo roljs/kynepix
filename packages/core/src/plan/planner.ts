@@ -15,15 +15,13 @@ import { layoutPackedPlane } from './layout/packedPlane';
 import { layoutStage } from './layout/stage';
 import { layoutStairs } from './layout/stairs';
 import { placeOnMachine } from './machine';
+import { MAX_PHOTOS, MIN_PHOTOS } from './limits';
 import { buildMusicTimeline, MUSIC_MIN_HOLD, onsetsOf, pulsesOf } from './musicTiming';
 import { buildVisitOrder } from './order';
 import { resolveParam } from './params';
 import { buildTimeline, checkTiming, planDuration, SLIDE_MIN_HOLD, visitCount } from './timing';
 import { alongSheet } from './shape';
 import type { Flight, Machine, Move, MotionEvent, PhotoInfo, PlacedPhoto, PlanInputs, PlanResult, Reaction, ScenePlan, Visit } from './types';
-
-export const MIN_PHOTOS = 5;
-export const MAX_PHOTOS = 100;
 
 /** Rounds every number in a plan to 6 decimals, so serialised plans are stable and readable. */
 function roundDeep<T>(value: T): T {
@@ -62,9 +60,9 @@ function layoutFor(template: Template, inputs: PlanInputs, route: PhotoInfo[]): 
 /** Flights that loop around the collage take this much longer. */
 const LOOP_PACE = 1.8;
 
-/** The template with the user's time on each photo in place of its own. Music sets the pace itself, and only needs photos to stay long enough to be seen. */
-function withHold(template: Template, { holdSeconds, music }: PlanInputs): Template {
-  if (music) return { ...template, timing: { ...template.timing, minHold: Math.min(template.timing.minHold, MUSIC_MIN_HOLD) } };
+/** The template with the user's time on each photo in place of its own. Music that sets the pace only needs photos to stay long enough to be seen. */
+function withHold(template: Template, { holdSeconds }: PlanInputs, paced: boolean): Template {
+  if (paced) return { ...template, timing: { ...template.timing, minHold: Math.min(template.timing.minHold, MUSIC_MIN_HOLD) } };
   if (holdSeconds === undefined) return template;
   return { ...template, timing: { ...template.timing, minHold: holdSeconds, hold: holdSeconds } };
 }
@@ -74,7 +72,9 @@ const PIXEL_GROWTH = 24;
 
 /** Generates the scene plan, or a timing warning when the video is too short and short holds were not allowed. */
 export function generatePlan(source: Template, given: PlanInputs, settings?: SettingValues): PlanResult {
-  const template = withHold(applySettings(source, settings), given);
+  /** The music, if it sets the pace. */
+  const pacer = given.fitMusic === false ? undefined : given.music;
+  const template = withHold(applySettings(source, settings), given, pacer !== undefined);
   const n = given.photos.length;
   if (n < MIN_PHOTOS || n > MAX_PHOTOS) throw new RangeError(`a video needs ${MIN_PHOTOS} to ${MAX_PHOTOS} photos, got ${n}`);
   if (n < template.photoCount.min || n > template.photoCount.max) {
@@ -89,8 +89,8 @@ export function generatePlan(source: Template, given: PlanInputs, settings?: Set
   const slideHolds = { ...(opening && { firstHold: SLIDE_MIN_HOLD }), ...(closing && { lastHold: SLIDE_MIN_HOLD }) };
   const slideTime = slides.length * Math.max(0, SLIDE_MIN_HOLD - template.timing.minHold);
 
-  const duration = planDuration(template, total, inputs.length, inputs.music, slideTime);
-  const warning = checkTiming(template, total, duration, Boolean(inputs.music), slideTime);
+  const duration = planDuration(template, total, inputs.length, pacer, slideTime);
+  const warning = checkTiming(template, total, duration, pacer !== undefined, slideTime);
   if (warning && !inputs.allowShortHolds) return { ok: false, warning };
 
   const aspect = aspectValue(inputs.aspect);
@@ -104,8 +104,8 @@ export function generatePlan(source: Template, given: PlanInputs, settings?: Set
   };
   const paceAt = (i: number) => (loopsAt(i) ? LOOP_PACE : 1);
   const timingRng = stream(inputs.seed, 'timing');
-  const musical = inputs.music && buildMusicTimeline(template, total, inputs.music, timingRng, paceAt, slideHolds);
-  const visits = musical ? musical.slots.length : inputs.music ? total : visitCount(template, total, duration);
+  const musical = pacer && buildMusicTimeline(template, total, pacer, timingRng, paceAt, slideHolds);
+  const visits = musical ? musical.slots.length : pacer ? total : visitCount(template, total, duration);
   const orderWith = (adjacent: Layout['adjacent']) => {
     const middle = buildVisitOrder(given.photos, visits - slides.length, stream(inputs.seed, 'order'), {
       order: inputs.order ?? choreo.order,
@@ -129,7 +129,7 @@ export function generatePlan(source: Template, given: PlanInputs, settings?: Set
   const timeline =
     musical ??
     buildTimeline(template, visits, duration, stream(inputs.seed, 'timing'), {
-      music: inputs.music,
+      music: pacer,
       allowShortHolds: inputs.allowShortHolds,
       ...slideHolds,
       pace: Array.from({ length: visits - 1 }, (_, i) => paceAt(i)),
@@ -190,22 +190,29 @@ export function generatePlan(source: Template, given: PlanInputs, settings?: Set
     ...(layout.flock ? { flock: layout.flock } : {}),
     visits: visitList,
     moves,
-    music: { used: Boolean(inputs.music), beatSynced: Boolean(inputs.music?.beatReliable && timeline.onBeat.some(Boolean)), ...(inputs.music ? soundOf(inputs.music, inputs.musicFade, reaction) : {}) },
+    music: { used: Boolean(inputs.music), beatSynced: Boolean(pacer?.beatReliable && timeline.onBeat.some(Boolean)), ...(inputs.music && inputs.reacts !== false ? soundOf(inputs.music, inputs.musicFade, reaction, duration) : {}) },
   };
   return { ok: true, plan: roundDeep(plan) };
 }
 
-/** What the picture reacts to, quieter where the soundtrack fades. */
-function soundOf(music: NonNullable<PlanInputs['music']>, fade: PlanInputs['musicFade'], reaction: Reaction): Partial<ScenePlan['music']> {
-  const gain = (t: number) => musicGain(fade, music.duration, t);
+/** Seconds by which a song and a video may differ and still count as equally long. */
+const SAME_LENGTH = 0.001;
+
+/** What the picture reacts to over the whole video: the song, cut or repeated as it is heard, and quieter where the soundtrack fades. */
+function soundOf(music: NonNullable<PlanInputs['music']>, fade: PlanInputs['musicFade'], reaction: Reaction, duration: number): Partial<ScenePlan['music']> {
+  const gain = (t: number) => musicGain(fade, duration, t);
+  const same = Math.abs(duration - music.duration) < SAME_LENGTH;
+  const laps = same ? 1 : Math.ceil(duration / music.duration - 1e-6);
   const { levels } = music;
   // Without a steady beat, whatever stands out in the sound.
-  const pulses = music.beatReliable ? pulsesOf(music) : levels ? onsetsOf(levels) : [];
+  const once = music.beatReliable ? pulsesOf(music) : levels ? onsetsOf(levels) : [];
+  const pulses = same ? once : Array.from({ length: laps }, (_, lap) => once.map(([t, s]): [number, number] => [t + lap * music.duration, s])).flat().filter(([t]) => t < duration);
+  const heard = (range: number[], rate: number) => (same ? range : Array.from({ length: Math.ceil(duration * rate) + 1 }, (_, i) => range[Math.min(range.length - 1, Math.round(((i / rate) % music.duration) * rate))] ?? 0));
   return {
     reaction,
     ...(pulses.length ? { pulses: pulses.map(([t, s]): [number, number] => [t, s * gain(t)]) } : {}),
     // Only where they are used: there are many.
-    ...(levels && (reaction.style === 'levels' || reaction.style === 'mix') ? { levels: { rate: levels.rate, ranges: levels.ranges.map((r) => r.map((x, i) => x * gain(i / levels.rate))) } } : {}),
+    ...(levels && (reaction.style === 'levels' || reaction.style === 'mix') ? { levels: { rate: levels.rate, ranges: levels.ranges.map((r) => heard(r, levels.rate).map((x, i) => x * gain(i / levels.rate))) } } : {}),
   };
 }
 

@@ -38,7 +38,7 @@ export interface ExportJob {
   width: number;
   height: number;
   frameRate: number;
-  /** The music. It is cut to the video's length. */
+  /** The music. It ends with the video, and starts again where the video is longer. */
   audio?: AudioBuffer;
   /** The music's volume at time t, 0..1. */
   volume?: (t: number) => number;
@@ -76,23 +76,39 @@ export function frameCount(durationSeconds: number, frameRate: number): number {
   return Math.max(1, Math.round(durationSeconds * frameRate));
 }
 
+/** AAC blocks made at a time: about ten seconds. */
+const CHUNK_BLOCKS = 470;
+
 /**
- * The music for a video `durationSeconds` long: the first whole AAC blocks
- * that fit. Trimming to whole blocks keeps the encoder's padding from making
- * the audio track longer than the video (found by the export spike on macOS).
+ * The soundtrack of a video `durationSeconds` long, in pieces, so that a long
+ * one never has to fit in memory: the music, from the start again whenever it
+ * ends, for as many whole AAC blocks as fit. Whole blocks keep the encoder's
+ * padding from making the audio track longer than the video (found by the
+ * export spike on macOS).
  */
-export function trimAudio(buffer: AudioBuffer, durationSeconds: number): AudioBuffer {
-  const wanted = Math.min(buffer.length, Math.floor((durationSeconds * buffer.sampleRate) / AAC_FRAME) * AAC_FRAME);
-  const out = new AudioBuffer({ length: Math.max(AAC_FRAME, wanted), sampleRate: buffer.sampleRate, numberOfChannels: buffer.numberOfChannels });
-  for (let ch = 0; ch < buffer.numberOfChannels; ch++) out.copyToChannel(buffer.getChannelData(ch).subarray(0, wanted), ch);
-  return out;
+export function* soundtrack(music: AudioBuffer, durationSeconds: number, volume: (t: number) => number = () => 1): Generator<AudioBuffer> {
+  const { sampleRate, numberOfChannels } = music;
+  const total = Math.max(1, Math.floor((durationSeconds * sampleRate) / AAC_FRAME)) * AAC_FRAME;
+  for (let start = 0; start < total; start += CHUNK_BLOCKS * AAC_FRAME) {
+    const out = new AudioBuffer({ length: Math.min(total - start, CHUNK_BLOCKS * AAC_FRAME), sampleRate, numberOfChannels });
+    for (let ch = 0; ch < numberOfChannels; ch++) {
+      const data = music.getChannelData(ch);
+      for (let i = 0; i < out.length; ) {
+        const from = (start + i) % music.length;
+        const part = data.subarray(from, Math.min(music.length, from + out.length - i));
+        out.copyToChannel(part, ch, i);
+        i += part.length;
+      }
+    }
+    yield applyVolume(out, (t) => volume(start / sampleRate + t));
+  }
 }
 
 /** Samples between the points at which the volume is worked out; in between it changes evenly. */
 const VOLUME_STEP = 256;
 
 /** Changes the loudness of a buffer over time, in place. */
-export function applyVolume(buffer: AudioBuffer, volume: (t: number) => number): AudioBuffer {
+function applyVolume(buffer: AudioBuffer, volume: (t: number) => number): AudioBuffer {
   const points = Float32Array.from({ length: Math.ceil(buffer.length / VOLUME_STEP) + 1 }, (_, i) => volume((i * VOLUME_STEP) / buffer.sampleRate));
   if (points.every((v) => v === 1)) return buffer;
   for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
@@ -131,10 +147,23 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
   const started = performance.now();
   try {
     await output.start();
-    if (audio && job.audio) await audio.add(applyVolume(trimAudio(job.audio, duration), job.volume ?? (() => 1)));
+    const sound = job.audio && soundtrack(job.audio, duration, job.volume);
+    let soundUntil = 0;
+    /** Adds the sound up to time t. */
+    const addSound = async (t: number) => {
+      while (audio && sound && soundUntil <= t) {
+        const { value } = sound.next();
+        if (!value) soundUntil = Infinity;
+        else {
+          await audio.add(value);
+          soundUntil += value.duration;
+        }
+      }
+    };
     for (let n = 0; n < frames; n++) {
       throwIfCancelled();
       const t = n / frameRate; // the exact frame time, never the wall clock
+      await addSound(t + 1);
       await job.beforeFrame?.(t);
       await renderer.render(sim.stateAt(t));
       // The frame is captured in the same task it was drawn in.
@@ -145,6 +174,7 @@ export async function exportVideo(job: ExportJob): Promise<ExportResult> {
       job.onProgress?.({ frame: done, frames, fraction: done / frames, elapsedMs, remainingMs: done >= 3 ? (elapsedMs / done) * (frames - done) : undefined });
     }
     throwIfCancelled();
+    await addSound(duration);
     await output.finalize();
   } catch (err) {
     if (output.state !== 'finalized' && output.state !== 'canceled') await output.cancel().catch(() => undefined);

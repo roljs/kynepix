@@ -198,8 +198,8 @@ test('every slide font loads from the app itself, accented letters included', as
   expect(refused).toEqual([]);
 });
 
-// Scenarios: Reaction turned off, Turned off and on again, Song shorter than the video, Song longer than the video
-test('music can only play along, also when it is shorter than the video', async ({ page }) => {
+// Scenarios: Own timing chosen, Back to the song, Reaction turned off, Turned off and on again, Song shorter than the video, Song longer than the video
+test('the own timing goes with any song, which repeats or stops with the video', async ({ page }) => {
   const env = makeEnv();
   await project(page, 5);
   const time = page.getByTestId('time');
@@ -209,39 +209,137 @@ test('music can only play along, also when it is shorter than the video', async 
   const style = page.getByLabel('How photos react to the sound');
   await style.selectOption({ label: 'Ripples spread' });
 
+  // The reaction has nothing to do with the pace.
   const reacts = page.getByRole('checkbox', { name: /React to the sound/ });
-  await expect(reacts).toBeChecked();
+  const pace = page.getByTestId('music-pace');
+  const before = await pace.textContent();
   await reacts.uncheck();
-  await expect(time).toHaveText(/ \/ 1:00$/);
   await expect(style).toHaveCount(0);
-  await expect(page.getByTestId('music-pace')).toHaveCount(0);
-  await expect(page.getByLabel('Fade out, in seconds')).toBeVisible();
-  await expect(page.getByTestId('song-length')).toHaveText('The song ends at 0:18; the rest of the video is silent.');
-  await shot(page, 'plays-along');
+  await expect(pace).toHaveText(before!);
+  await expect(time).toHaveText(/ \/ 0:18$/);
+  await reacts.check();
+  await expect(style).toHaveValue('wave');
 
-  // The preview goes on when the song is over, from there and from a place after it.
-  const seconds = async () => Number((await time.textContent())!.split(' / ')[0]!.split(':')[1]);
-  const silent = () => page.evaluate(() => document.querySelector('audio')!.paused || document.querySelector('audio')!.ended);
+  await page.getByRole('button', { name: 'My own timing', exact: true }).click();
+  await expect(time).toHaveText(/ \/ 1:00$/);
+  await expect(pace).toHaveCount(0);
+  await expect(style).toHaveValue('wave');
+  await expect(page.getByTestId('song-length')).toHaveText('The song repeats until the video ends at 1:00.');
+  await shot(page, 'own-timing');
+
+  // The song is heard again when it is over, from there and from a place after it.
+  const seconds = async () => {
+    const [m, s] = (await time.textContent())!.split(' / ')[0]!.split(':').map(Number);
+    return m! * 60 + s!;
+  };
+  const song = () => page.evaluate(() => ({ at: document.querySelector('audio')!.currentTime, silent: document.querySelector('audio')!.paused }));
   await page.getByLabel('Timeline').fill('16.5');
   await page.getByRole('button', { name: 'Play' }).click();
-  expect(await silent()).toBe(false);
   await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThanOrEqual(20);
-  expect(await silent()).toBe(true);
-  await page.getByLabel('Timeline').fill('30');
-  await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThanOrEqual(32);
-  await page.getByLabel('Timeline').fill('5');
-  await expect.poll(silent).toBe(false);
-  await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThanOrEqual(7);
-  expect(await seconds()).toBeLessThan(16);
-  await page.getByRole('button', { name: 'Pause' }).click();
+  const again = await song();
+  expect(again.silent).toBe(false);
+  expect(again.at).toBeGreaterThan(1);
+  expect(again.at).toBeLessThan(6);
+  await page.getByLabel('Timeline').fill('40');
+  await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThanOrEqual(42);
+  expect((await song()).at).toBeLessThan(12);
+  await page.getByLabel('Timeline').fill('58.5');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 20_000 });
+  expect(await seconds()).toBeGreaterThanOrEqual(59);
+  expect((await song()).silent).toBe(true);
 
   await page.getByLabel('Video length in seconds').fill('15');
   await page.getByLabel('Time on each photo in seconds').fill('1');
-  await expect(page.getByTestId('song-length')).toHaveText('Plays along until the video ends at 0:15.');
+  await expect(page.getByTestId('song-length')).toHaveText('The song stops when the video ends at 0:15.');
 
-  await reacts.check();
+  await page.getByRole('button', { name: 'Fit the song' }).click();
   await expect(time).toHaveText(/ \/ 0:18$/);
-  await expect(style).toHaveValue('wave');
+});
+
+// Scenario: Song shorter than the video (exported)
+test('a song that repeats is in the exported video, and fades at its ends', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { showSaveFilePicker: async (o: { suggestedName: string }) => (await navigator.storage.getDirectory()).getFileHandle(o.suggestedName, { create: true }) });
+  });
+  const env = makeEnv();
+  await project(page, 5);
+  await page.getByLabel('Time on each photo in seconds').fill('1');
+  await page.getByLabel('Video length in seconds').fill('15');
+  await choose(page, 'Add music…', clickTrack(path.join(env.files, 'click.wav'), 6.2));
+  await page.getByRole('button', { name: 'My own timing', exact: true }).click({ timeout: 60_000 });
+  await expect(page.getByTestId('song-length')).toHaveText('The song repeats until the video ends at 0:15.');
+  await page.getByLabel('Fade out, in seconds').fill('3');
+  await page.getByLabel('Project name').fill('Again');
+  await expect(page.getByTestId('preset-status')).not.toHaveText(/Checking/, { timeout: 120_000 });
+  await page.getByLabel('Resolution').selectOption('720p');
+  await page.getByLabel('Frame rate').selectOption('24');
+  await page.getByRole('button', { name: 'Export video…' }).click();
+  await expect(page.getByTestId('export-message')).toHaveText('Saved Again.mp4', { timeout: 400_000 });
+  const { clicks, length } = await page.evaluate(async () => {
+    const file = await (await (await navigator.storage.getDirectory()).getFileHandle('Again.mp4')).getFile();
+    const audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await file.arrayBuffer());
+    const d = audio.getChannelData(0);
+    const clicks: Array<[number, number]> = [];
+    for (let i = 0; i < d.length; i++) {
+      if (Math.abs(d[i]!) < 0.1) continue;
+      clicks.push([i / 48000, d.subarray(i, i + 4800).reduce((m, x) => Math.max(m, Math.abs(x)), 0)]);
+      i += 4800;
+    }
+    return { clicks, length: audio.duration };
+  });
+  expect(length).toBeGreaterThan(14.9);
+  expect(length).toBeLessThan(15.1);
+  // A click every half second, counted anew each time the song starts.
+  const planned = [0, 6.2, 12.4].flatMap((start) => Array.from({ length: 13 }, (_, i) => start + i / 2));
+  for (const [t] of clicks) expect(Math.min(...planned.map((p) => Math.abs(p - t))), `click at ${t}`).toBeLessThan(0.015);
+  for (const t of [5.5, 6.2, 6.7, 11.7, 12.4, 12.9]) expect(Math.min(...clicks.map(([c]) => Math.abs(c - t))), `click at ${t}`).toBeLessThan(0.015);
+  const loud = (t: number) => clicks.find(([c]) => Math.abs(c - t) < 0.015)?.[1] ?? 0;
+  expect(loud(6.7)).toBeGreaterThan(0.4); // no fade in between
+  expect(loud(13.9)).toBeLessThan(loud(6.7) * 0.5);
+});
+
+// Scenarios: Watch on the whole screen, Controls out of the way, Space bar
+test('the preview fills the screen', async ({ page }) => {
+  await project(page, 5);
+  const viewer = page.getByTestId('viewer');
+  const preview = page.getByTestId('preview');
+  const width = async () => (await preview.boundingBox())!.width;
+  const inside = await width();
+  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Full screen', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('data-testid'))).toBe('viewer');
+  const [w, h] = await page.evaluate(() => [innerWidth, innerHeight] as const);
+  await expect.poll(async () => Math.abs((await width()) - Math.min(w, (h * 16) / 9))).toBeLessThan(3);
+  await expect.poll(() => preview.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(inside * 1.2);
+  await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(1); // still playing
+  await shot(page, 'full-screen');
+  await expect(viewer).toHaveClass(/idle/, { timeout: 10_000 });
+  await page.mouse.move(300, 300);
+  await expect(viewer).not.toHaveClass(/idle/);
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByLabel('Timeline')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await page.getByRole('button', { name: 'Leave full screen' }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await expect(viewer).not.toHaveClass(/full/);
+  await expect.poll(async () => Math.abs((await width()) - inside)).toBeLessThan(3);
+  await preview.dblclick();
+  await expect(viewer).toHaveClass(/full/);
+  await page.keyboard.press('Escape');
+  await expect(viewer).not.toHaveClass(/full/);
+});
+
+// Scenario: Browser without full screen
+test('without full screen in the browser, the preview fills the window', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(Element.prototype, { requestFullscreen: undefined }));
+  await project(page, 5);
+  await page.getByRole('button', { name: 'Full screen', exact: true }).click();
+  const size = page.viewportSize()!;
+  expect(await page.getByTestId('viewer').boundingBox()).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height });
+  await page.getByRole('button', { name: 'Leave full screen' }).click();
+  await expect(page.getByTestId('viewer')).not.toHaveClass(/full/);
 });
 
 // Scenarios: Close a section, Led to a closed section

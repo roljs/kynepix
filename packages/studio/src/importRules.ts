@@ -1,6 +1,6 @@
 // Photo and music import rules (specs/photo-import, specs/music-sync).
 
-export const MAX_PHOTOS = 100;
+export const MAX_PHOTOS = 200;
 export const MIN_PHOTOS = 5;
 export const PHOTO_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.heic', '.heif'] as const;
 export const AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.aac', '.wav'] as const;

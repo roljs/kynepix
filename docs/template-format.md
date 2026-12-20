@@ -32,7 +32,7 @@ different but repeatable video:
 |---|---|
 | `formatVersion` | Format version the file was written for. Files for a newer **major** version than the app supports are refused with an "update the app" message; older versions are migrated. |
 | `id`, `version`, `name`, `description` | Identity (kebab-case id), the template's own version, and what the user sees in the template picker. |
-| `photoCount` | Photo counts the template supports (within the app's 5–100). Outside it, the template is shown as unavailable with the reason. |
+| `photoCount` | Photo counts the template supports (within the app's 5–200). Outside it, the template is shown as unavailable with the reason. |
 | `layout` | Where photos live in space: in one connected collage, on mobiles, along a staircase, inside each other, in a flock, or taking turns in one place. |
 | `choreography` | The order the camera visits photos and how it flies. `shuffled-tour`: visits in a seeded order with curved flights. |
 | `motion` | What physics does to the world during each move: a weighted `palette` of motions, how strongly music energy scales them, and the surface's stiffness and damping. |
@@ -52,7 +52,7 @@ JSON has no comments, so the notes follow the example.
   "version": "1.0.0",
   "name": "Example Plane",
   "description": "All photos on one rippling collage; the camera flies between them.",
-  "photoCount": { "min": 5, "max": 100 },
+  "photoCount": { "min": 5, "max": 200 },
   "layout": {
     "kind": "packed-plane",
     "margin": 0.04,

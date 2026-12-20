@@ -5,7 +5,7 @@
   "version": "1.1.0",
   "name": "Infinite Zoom",
   "description": "Every photo hides the next one inside it. The camera falls from picture to picture without end. Inspired by M.C. Escher's Print Gallery and the Droste effect.",
-  "photoCount": { "min": 5, "max": 100 },
+  "photoCount": { "min": 5, "max": 200 },
   "layout": { "kind": "nested", "scale": { "min": 0.12, "max": 0.22 }, "direction": "in", "twist": 25 },
   "choreography": {
     "kind": "shuffled-tour",

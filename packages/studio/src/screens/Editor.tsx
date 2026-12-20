@@ -1,8 +1,8 @@
 // The studio: an open project on one screen (specs/studio-interface).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cachedAnalysis, generatePlan, musicLeads, planInputsFor, SLIDE_IDS, type Project, type ProjectPhoto, type SlideKind } from '@kynepix/core';
+import { cachedAnalysis, fitsMusic, generatePlan, planInputsFor, reactsToMusic, SLIDE_IDS, type Project, type ProjectPhoto, type SlideKind } from '@kynepix/core';
 import type { PhotoImage } from '@kynepix/renderer-three';
-import { fileName, generationBlocker, isAudioPath, planAdditions } from '../importRules';
+import { fileName, generationBlocker, isAudioPath, MAX_PHOTOS, planAdditions } from '../importRules';
 import { Shell } from '../components/Shell';
 import { goToStep } from '../components/Step';
 import { bridge, messageOf, QUALITY } from '../lib/bridge';
@@ -57,7 +57,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
     async (p: ProjectPhoto) => {
       setEntry(p.id, { status: 'loading' });
       try {
-        setEntry(p.id, { status: 'ready', photo: await decodePhoto(p.path, await bridge.readFile(p.path)) });
+        setEntry(p.id, { status: 'ready', photo: await decodePhoto(p.path, await bridge.readFile(p.path), projectRef.current.photos.length) });
       } catch (err) {
         setEntry(p.id, { status: 'error', message: err instanceof PhotoDecodeError ? err.message : `${fileName(p.path)}: ${messageOf(err)}` });
       }
@@ -138,7 +138,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
       for (const path of plan.accepted) {
         try {
           const fingerprint = await bridge.fingerprint(path);
-          const decoded = await decodePhoto(path, await bridge.readFile(path));
+          const decoded = await decodePhoto(path, await bridge.readFile(path), projectRef.current.photos.length + plan.accepted.length);
           const id = crypto.randomUUID();
           setEntry(id, { status: 'ready', photo: decoded });
           added.push({ id, path, fingerprint, width: decoded.width, height: decoded.height, takenAt: decoded.takenAt });
@@ -155,7 +155,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
       notes.push(`Added ${added.length} photo${added.length === 1 ? '' : 's'}.`);
       for (const u of plan.unsupported) notes.push(`Skipped ${fileName(u)}: only JPEG, PNG and HEIC photos can be used.`);
       notes.push(...skipped);
-      if (plan.overLimit) notes.push(`${plan.overLimit} photo${plan.overLimit === 1 ? ' was' : 's were'} not added: the limit is 100 photos per project.`);
+      if (plan.overLimit) notes.push(`${plan.overLimit} photo${plan.overLimit === 1 ? ' was' : 's were'} not added: the limit is ${MAX_PHOTOS} photos per project.`);
       if (plan.duplicates.length) notes.push(`${plan.duplicates.length} photo${plan.duplicates.length === 1 ? ' is' : 's are'} already in the project.`);
       if (ignored) notes.push(`Ignored ${ignored} file${ignored === 1 ? '' : 's'} in the folder that ${ignored === 1 ? 'is not a photo' : 'are not photos'}.`);
       setPhotoMessages(notes);
@@ -238,9 +238,10 @@ export function Editor({ initial, onClose, onNew }: Props) {
   const analysis = project.music ? cachedAnalysis(project) : undefined;
   const blocker = generationBlocker(project.photos.length);
   const settings = template && project.templateSettings?.[template.id];
-  const leads = musicLeads(project);
+  const [fits, reacts] = [fitsMusic(project), reactsToMusic(project)];
+  const needsAnalysis = (fits || reacts) && !analysis;
   const planResult = useMemo(() => {
-    if (!template || blocker || (leads && !analysis)) return undefined;
+    if (!template || blocker || needsAnalysis) return undefined;
     return generatePlan(template, planInputsFor(project, analysis, QUALITY), settings);
     // The plan depends only on these parts of the project.
   }, [
@@ -257,7 +258,8 @@ export function Editor({ initial, onClose, onNew }: Props) {
     project.pinnedFirst,
     project.pinnedLast,
     project.allowShortHolds,
-    leads,
+    fits,
+    reacts,
     project.musicFade,
     project.reaction,
     project.slides?.opening?.on,
@@ -329,7 +331,7 @@ export function Editor({ initial, onClose, onNew }: Props) {
           onShow={setShowing}
           update={update}
           planResult={planResult}
-          blocker={blocker ?? (!template ? 'Choose a template.' : leads && !analysis ? 'Analysing the music…' : null)}
+          blocker={blocker ?? (!template ? 'Choose a template.' : needsAnalysis ? 'Analysing the music…' : null)}
           exportBlocker={exportBlocker}
           onExporting={setExporting}
           images={images}
@@ -394,7 +396,8 @@ export function Editor({ initial, onClose, onNew }: Props) {
             onRelinkMusic={() => void relink()}
             onHold={(holdSeconds) => change((p) => ({ ...p, holdSeconds, allowShortHolds: false }))}
             onFade={(musicFade) => change((p) => ({ ...p, musicFade }))}
-            onReactive={(audioReactive) => change((p) => ({ ...p, audioReactive, allowShortHolds: false }))}
+            onFit={(fitMusic) => change((p) => ({ ...p, fitMusic, allowShortHolds: false }))}
+            onReactive={(audioReactive) => change((p) => ({ ...p, audioReactive, fitMusic: fitsMusic(p) }))}
             onReaction={(reaction) => change((p) => ({ ...p, reaction }))}
             onLength={(length) => change((p) => ({ ...p, length }))}
           />

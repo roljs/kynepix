@@ -23,29 +23,41 @@ describe('preview player', () => {
     vi.unstubAllGlobals();
   });
 
-  it('goes on by its own clock when the music ends before the video', async () => {
+  it('starts the music again when it ends before the video, and ends it with the video', async () => {
     const frames: Array<() => void> = [];
     vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     let now = 0;
-    const audio = { currentTime: 0, duration: 4, ended: false, play: async () => undefined, pause: () => undefined };
+    const audio = { currentTime: 0, duration: 4, ended: false, paused: true, loop: false, play: async () => void (audio.paused = false), pause: () => void (audio.paused = true) };
     const onEnded = vi.fn();
     const player = new PreviewPlayer({ render: async () => undefined } as unknown as KynepixRenderer, { plan: { duration: 10 }, stateAt: () => ({}) } as unknown as WorldSimulator, {
       audio: audio as unknown as HTMLMediaElement,
       onEnded,
       now: () => now,
     });
+    /** The clock shows `clock` seconds and the music is `at` seconds into the song. */
+    const heard = (clock: number, at: number) => {
+      [now, audio.currentTime] = [clock * 1000, at];
+      frames.pop()!();
+      return player.time;
+    };
     await player.play();
-    audio.currentTime = 3;
-    now = 3500; // the music keeps the time while it plays
-    expect(player.time).toBe(3);
-    audio.ended = true;
-    expect(player.time).toBe(4);
-    now = 5500;
-    expect(player.time).toBe(6);
-    now = 9500;
-    frames.pop()!();
+    expect(heard(3.2, 3)).toBe(3); // the music keeps the time, also when it starts late
+    expect(audio.loop).toBe(true);
+    expect(heard(4.6, 0.4)).toBeCloseTo(4.4);
+    expect(heard(8.1, 3.9)).toBeCloseTo(7.9);
+    expect(audio.loop).toBe(true);
+    expect(heard(8.8, 0.6)).toBeCloseTo(8.6);
+    expect(audio.loop).toBe(false); // the last time
+    await player.seek(5.5);
+    expect(audio.currentTime).toBeCloseTo(1.5);
+    expect([player.time, audio.loop]).toEqual([5.5, true]);
+    // Not drawn for a long time, as in a hidden window.
+    [now, audio.currentTime] = [now + 4000, 1.5];
+    expect(player.time).toBeCloseTo(9.5);
+    expect(heard(13.5, 2.2)).toBe(10);
     expect(onEnded).toHaveBeenCalledOnce();
+    expect(audio.paused).toBe(true);
     vi.unstubAllGlobals();
   });
 

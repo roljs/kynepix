@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "name": "Endless Stairs",
   "description": "A spiral staircase that never ends, with your photos along its wall. The camera climbs from one to the next and never reaches the top. Inspired by M.C. Escher's Ascending and Descending and Relativity.",
-  "photoCount": { "min": 5, "max": 100 },
+  "photoCount": { "min": 5, "max": 200 },
   "layout": { "kind": "stairs", "photosPerTurn": 8, "steepness": 0.4, "direction": "up", "gravity": "steady" },
   "choreography": {
     "kind": "shuffled-tour",

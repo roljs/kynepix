@@ -28,8 +28,8 @@ describe('photo import rules', () => {
   });
 
   // Scenario: Too many photos
-  it('accepts only up to 100 photos and reports the rest', () => {
-    const existing = Array.from({ length: 95 }, (_, i) => `/p/${i}.jpg`);
+  it('accepts only up to 200 photos and reports the rest', () => {
+    const existing = Array.from({ length: 195 }, (_, i) => `/p/${i}.jpg`);
     const adding = Array.from({ length: 10 }, (_, i) => `/q/${i}.jpg`);
     const r = planAdditions(existing, adding);
     expect(r.accepted).toHaveLength(5);

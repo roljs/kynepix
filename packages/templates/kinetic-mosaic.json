@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "name": "Kinetic Mosaic",
   "description": "Photos stand out from the wall at different depths. As the camera sweeps past at an angle they slide against each other, so the mosaic itself seems to move. Inspired by Victor Vasarely and Jesús Rafael Soto.",
-  "photoCount": { "min": 5, "max": 100 },
+  "photoCount": { "min": 5, "max": 200 },
   "layout": {
     "kind": "packed-plane",
     "margin": { "min": 0.03, "max": 0.06 },

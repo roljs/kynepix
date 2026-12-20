@@ -1,14 +1,17 @@
 // Real-time preview (specs/scene-rendering: Real-time preview, Preview keeps
 // time under load). With music, the audio element is the clock; without, a
-// wall clock is. If a frame is still rendering when the next is due, the
+// wall clock is. A song shorter than the video starts again when it ends, and
+// the wall clock tells how often it has. If a frame is still rendering when the next is due, the
 // player skips ahead to the current time instead of falling behind, so the
 // picture never slows down or drifts from the music.
 import type { WorldSimulator } from '@kynepix/core';
 import type { KynepixRenderer } from './KynepixRenderer';
 
 export interface PreviewOptions {
-  /** The music, if any. Its playback position drives the preview, as long as it lasts. */
+  /** The music, if any. Its playback position drives the preview. */
   audio?: HTMLMediaElement;
+  /** The song's exact length in seconds. Defaults to what the element says. */
+  songLength?: number;
   /** The music's volume at time t, 0..1. */
   volume?: (t: number) => number;
   /** Called before each frame is drawn, to prepare the renderer for time `t`. */
@@ -21,6 +24,9 @@ export interface PreviewOptions {
   now?: () => number;
 }
 
+/** Seconds by which the song may be shorter than the video and still end with it. */
+const LENGTH_SLACK = 0.25;
+
 export class PreviewPlayer {
   private playing = false;
   private clockOrigin = 0; // video time at which the wall clock started
@@ -30,9 +36,8 @@ export class PreviewPlayer {
   private wanted: number | undefined;
   private drawing: Promise<void> | undefined;
   private disposed = false;
-  /** Whether the music keeps the time: until it ends, if the video is longer. */
-  private onMusic = false;
   private frame = 0;
+  private endTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly now: () => number;
   /** Frames drawn and frames skipped because the previous one was still rendering. */
   readonly stats = { rendered: 0, skipped: 0 };
@@ -58,15 +63,30 @@ export class PreviewPlayer {
   /** Current video time in seconds. */
   get time(): number {
     if (!this.playing) return this.pausedAt;
-    const audio = this.options.audio;
-    if (this.onMusic && audio?.ended) {
-      // The element's length can differ slightly from the plan's: the end of the music is the end of the video.
-      if (audio.duration > this.duration - 0.25) return this.duration;
-      this.onMusic = false;
-      this.clockOrigin = Math.max(this.clockOrigin, audio.duration);
-      this.wallStart = this.now();
-    }
-    return Math.min(this.duration, this.onMusic ? audio!.currentTime : this.clockOrigin + (this.now() - this.wallStart) / 1000);
+    const clock = this.clockOrigin + (this.now() - this.wallStart) / 1000;
+    const { audio } = this.options;
+    if (!audio) return Math.min(this.duration, clock);
+    // It only ends with the video: before that, it starts again. Its length can differ slightly from the plan's.
+    if (audio.ended) return this.duration;
+    const lap = this.repeats ? Math.max(0, Math.round((clock - audio.currentTime) / this.songLength)) : 0;
+    return Math.min(this.duration, lap * this.songLength + audio.currentTime);
+  }
+
+  private get songLength(): number {
+    return this.options.songLength ?? this.options.audio?.duration ?? NaN;
+  }
+
+  /** Whether the song is heard more than once. */
+  private get repeats(): boolean {
+    return this.songLength > 0 && this.songLength < this.duration - LENGTH_SLACK;
+  }
+
+  /** Keeps the clock and the number of times the song has been heard up to date. */
+  private follow(t: number) {
+    this.clockOrigin = t;
+    this.wallStart = this.now();
+    const { audio } = this.options;
+    if (audio) audio.loop = this.repeats && (Math.floor(t / this.songLength) + 1) * this.songLength < this.duration - LENGTH_SLACK;
   }
 
   async play(): Promise<void> {
@@ -83,6 +103,7 @@ export class PreviewPlayer {
     this.playing = false;
     this.options.audio?.pause();
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.endTimer);
   }
 
   /** Jumps to time t and shows that frame; keeps playing if it was playing. */
@@ -90,21 +111,39 @@ export class PreviewPlayer {
     const target = Math.min(this.duration, Math.max(0, t));
     this.pausedAt = target;
     if (this.playing) void this.startClock(target).catch(() => undefined);
-    else if (this.options.audio) this.options.audio.currentTime = target;
+    else if (this.options.audio) this.options.audio.currentTime = this.placeInSong(target);
     await this.drawAt(target);
   }
 
-  /** Plays the music from time t, or only counts the time if the music is over by then. */
+  private placeInSong(t: number): number {
+    return this.repeats ? t % this.songLength : t;
+  }
+
+  /** Plays the music as it is heard at time t of the video. */
   private async startClock(t: number): Promise<void> {
-    const audio = this.options.audio;
-    this.clockOrigin = t;
-    this.wallStart = this.now();
-    this.onMusic = audio !== undefined && !(t >= audio.duration);
+    this.follow(t);
+    this.watchEnd();
+    const { audio } = this.options;
     if (!audio) return;
-    if (!this.onMusic) return audio.pause();
-    audio.currentTime = t;
+    audio.currentTime = this.placeInSong(t);
     this.setVolume(t);
-    if (audio.paused || audio.ended) await audio.play();
+    if (audio.paused !== false || audio.ended) await audio.play();
+  }
+
+  /** Nothing is drawn while the window is hidden, but the music must still stop with the video. */
+  private watchEnd() {
+    clearTimeout(this.endTimer);
+    this.endTimer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.time >= this.duration) this.finish();
+      else this.watchEnd();
+    }, (this.duration - this.time) * 1000 + 250);
+  }
+
+  private finish() {
+    this.pause();
+    this.pausedAt = this.duration;
+    this.options.onEnded?.();
   }
 
   async restart(): Promise<void> {
@@ -148,12 +187,8 @@ export class PreviewPlayer {
     if (!this.playing) return;
     const t = this.time;
     this.setVolume(t);
-    if (t >= this.duration) {
-      this.pause();
-      this.pausedAt = this.duration;
-      this.options.onEnded?.();
-      return;
-    }
+    if (t >= this.duration) return this.finish();
+    this.follow(t);
     if (this.drawing) {
       // Still drawing the previous frame: skip this one rather than fall behind.
       this.stats.skipped++;

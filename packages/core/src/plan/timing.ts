@@ -5,7 +5,8 @@ import { paramMidpoint, paramMin, resolveParam } from './params';
 import type { MusicTiming, TimingWarning } from './types';
 
 export const MIN_LENGTH = 15;
-export const MAX_LENGTH = 600;
+/** Enough for 200 photos at 10 seconds each. */
+export const MAX_LENGTH = 3600;
 
 /** Shortest time a slide is shown, in seconds: long enough to read two lines. */
 export const SLIDE_MIN_HOLD = 2.5;

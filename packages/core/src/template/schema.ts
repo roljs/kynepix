@@ -5,6 +5,7 @@
 // objects or contains code. Any numeric parameter may be a fixed value, a
 // range or a list of choices, resolved from the project's seed.
 import { z } from 'zod';
+import { MAX_PHOTOS, MIN_PHOTOS } from '../plan/limits';
 
 /** The format version this build of the app writes and fully supports. */
 export const TEMPLATE_FORMAT_VERSION = '1.3.0';
@@ -267,7 +268,7 @@ export const templateSchema = z
     name: z.string().min(1).max(60),
     description: z.string().min(1).max(400),
     photoCount: z
-      .strictObject({ min: z.number().int().min(5).max(100), max: z.number().int().min(5).max(100) })
+      .strictObject({ min: z.number().int().min(MIN_PHOTOS).max(MAX_PHOTOS), max: z.number().int().min(MIN_PHOTOS).max(MAX_PHOTOS) })
       .refine((r) => r.min <= r.max, { message: 'min must not exceed max' }),
     layout: layoutSchema,
     choreography: choreographySchema,

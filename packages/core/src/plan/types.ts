@@ -61,11 +61,16 @@ export interface PlanInputs {
   /** Seed overrides for individual camera moves (re-roll one move), by move index. */
   moveSeeds?: Record<number, number>;
   aspect: AspectRatio;
-  /** Video length in seconds when there is no music (15 s to 10 min). Defaults to the template's suggestion. */
+  /** Video length in seconds when the music does not set it (15 s to 1 h). Defaults to the template's suggestion, or what the photos need. */
   length?: number;
-  /** Seconds each photo is held for at least. Replaces the template's own hold times. Not used with music, which sets the pace itself. */
+  /** Seconds each photo is held for at least. Replaces the template's own hold times. Not used when the music sets the pace. */
   holdSeconds?: number;
+  /** The soundtrack. It ends with the video, and starts again where the video is longer. */
   music?: MusicTiming;
+  /** Whether the music sets the pace and the video is as long as the song. Defaults to true. */
+  fitMusic?: boolean;
+  /** Whether photos react to the music while they are shown. Defaults to true. */
+  reacts?: boolean;
   /** The soundtrack's fades: where it is quiet, the picture reacts less. */
   musicFade?: MusicFade;
   /** Defaults to the camera leaning in, at normal strength. */

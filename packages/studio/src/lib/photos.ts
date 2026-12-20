@@ -1,19 +1,22 @@
 // Photo decoding (specs/photo-import, design Decision 10). JPEG and PNG use
 // the browser's decoder with EXIF orientation applied; HEIC uses libheif in a
 // worker. Decoded photos are kept at a working size for the GPU.
+import type { ProjectPhoto } from '@kynepix/core';
 import { fileName, isHeicPath } from '../importRules';
 import { bridge } from './bridge';
 import { dateTaken } from './exif';
 
-/** Longest side of the decoded image kept for rendering. */
-export const WORKING_SIZE = bridge.host.smallDevice ? 1024 : 2048;
+/** Longest side of the decoded image kept for rendering, with up to 100 photos. */
+const WORKING_SIZE = bridge.host.smallDevice ? 1024 : 2048;
+/** Longest side with `count` photos: more photos are kept smaller, so that they take no more memory together. */
+export const workingSize = (count: number) => Math.round(WORKING_SIZE * Math.min(1, Math.sqrt(100 / Math.max(1, count))));
 export const THUMB_SIZE = 240;
 
 export interface DecodedPhoto {
   /** Size of the photo after orientation, in pixels. */
   width: number;
   height: number;
-  /** The photo at no more than WORKING_SIZE on its long side. */
+  /** The photo at no more than its working size on its long side. */
   image: ImageBitmap;
   /** Small JPEG for lists, as an object URL. */
   thumbUrl: string;
@@ -69,6 +72,13 @@ async function thumbnail(source: ImageBitmap): Promise<string> {
   return URL.createObjectURL(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 }));
 }
 
+/** A photo made from its file again, `side` pixels long. Undefined if that is no better than its working image. */
+export async function sharpPhoto(photo: ProjectPhoto, working: { width: number; height: number } | undefined, side: number): Promise<ImageBitmap | undefined> {
+  const full = Math.max(photo.width, photo.height);
+  if (full <= side && working && full <= Math.max(working.width, working.height)) return undefined;
+  return (await decodeBitmap(photo.path, await bridge.readFile(photo.path), side)).image;
+}
+
 /** Decodes a photo upright, scaled down to at most `maxSide` on its long side. `width` and `height` are its full size. */
 export async function decodeBitmap(path: string, bytes: Uint8Array, maxSide: number): Promise<{ width: number; height: number; image: ImageBitmap }> {
   const name = fileName(path);
@@ -93,9 +103,9 @@ export async function decodeBitmap(path: string, bytes: Uint8Array, maxSide: num
   return { width, height, image };
 }
 
-export async function decodePhoto(path: string, bytes: Uint8Array): Promise<DecodedPhoto> {
+export async function decodePhoto(path: string, bytes: Uint8Array, count: number): Promise<DecodedPhoto> {
   const takenAt = dateTaken(bytes); // first: decoding may hand the bytes over to another thread
-  const { width, height, image } = await decodeBitmap(path, bytes, WORKING_SIZE);
+  const { width, height, image } = await decodeBitmap(path, bytes, workingSize(count));
   window.kynepixStats.decodes++;
   return { width, height, image, thumbUrl: await thumbnail(image), takenAt };
 }

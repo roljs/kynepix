@@ -29,8 +29,16 @@ A song without a steady beat still has moments that stand out, where its lower a
 
 Slides do not react: their text must stay readable.
 
-### 4b. A switch for reacting at all
-When it is off, the planner is not told about the music. That is the simplest way to be sure that the video is the one without a soundtrack. The video can then be longer than the song; the preview goes on by its own clock when the song is over.
+### 4b. Pace and reaction are two choices
+At first one switch did both. They are independent: one says where the timing comes from (the song, or the user), the other whether photos react while they are shown. The planner is told each on its own. With neither, it is not told about the music at all, which is the simplest way to be sure the picture is the one without a soundtrack. Projects saved while there was one switch, turned off, keep their own timing.
+
+With their own timing, moves do not wait for beats: the time on each photo is the one the user set.
+
+### 4c. A song that repeats
+The plan holds what photos react to for the whole video, with the song's beats and levels repeated. So the renderer knows nothing about repetitions, and the fades are right at the ends of the video. The preview lets the audio element repeat and works out from the clock how often it has; its own position decides the rest, so picture and sound cannot drift apart. The export makes the sound about ten seconds at a time, as a soundtrack of an hour would take over a gigabyte at once.
+
+### 4d. 200 photos
+Working images take the most memory. Above 100 photos they get smaller, so that all together take no more than 100 did. The photo on screen is then made again from its file when its working image is too small for the stage. The preview shows the working image until then, so it never waits; the export does wait, as before. The longest video is now 1 hour instead of 10 minutes, as 200 photos of 10 seconds each need about 45 minutes.
 
 ### 5. Mobile: wheels within wheels
 Sources looked at: overbalanced wheels (Bhaskara's curved spokes, Villard de Honnecourt's and Taccola's hinged arms, Leonardo's studies), Anthony Howe's counter-turning wind sculptures, Calder's and Rickey's balanced arms, and orreries. What they share is motion made of several simple rotations at different speeds.
@@ -46,5 +54,5 @@ The machine runs only while the camera flies, and it comes to rest for every hol
 
 ## Risks
 
-- Thousands of moving parts with 100 photos: they are drawn as instances of four shapes, and a rim is one instance.
+- Thousands of moving parts with 200 photos: they are drawn as instances of four shapes, and a rim is one instance.
 - Songs already in projects are analysed again once, for the six ranges.

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "name": "Shapeshifter",
   "description": "Each photo turns into the next, piece by piece: flipping over in a wave, whirling around, bursting apart or flying off as a ribbon, and always landing as a whole new picture.",
-  "photoCount": { "min": 5, "max": 100 },
+  "photoCount": { "min": 5, "max": 200 },
   "layout": { "kind": "stage", "pieces": 14, "style": { "choices": ["flip", "swirl", "burst", "ribbon"] }, "orbit": 22 },
   "choreography": {
     "kind": "shuffled-tour",

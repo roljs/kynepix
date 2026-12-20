@@ -20,7 +20,7 @@
 ## 4. Reacting only full screen
 
 - [x] 4.1 Moves the same as without music: no surge, no loudness, wings and wheels at their own speed
-- [x] 4.2 Switch for reacting to the sound; music that only plays along
+- [x] 4.2 Switch for reacting to the sound
 - [x] 4.3 Reactions of the full-screen photo: ripples from the middle, sound levels on the photo, swelling, tiles, zoom, dance
 - [x] 4.4 Songs without a steady beat react to what stands out
 
@@ -28,7 +28,16 @@
 
 - [x] 5.1 Sections that close, remembered by the device
 
-## 6. Finish
+- [x] 5.2 Full-screen preview
 
-- [x] 6.1 README and template documentation
-- [ ] 6.2 All tests, on Windows and Linux
+## 6. Own timing with music, and more photos
+
+- [x] 6.1 Pace and reaction as separate choices; older projects keep their timing
+- [x] 6.2 Song that stops with the video or repeats: plan, preview, export
+- [x] 6.3 200 photos: limits, templates, memory, sharp photos in the preview
+- [x] 6.4 Videos of up to 1 hour
+
+## 7. Finish
+
+- [x] 7.1 README and template documentation
+- [ ] 7.2 All tests, on Windows and Linux

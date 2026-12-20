@@ -192,6 +192,8 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
 .stage-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
 .rolls { display: flex; flex-wrap: wrap; gap: 6px; }
 .segmented { display: flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; }
+.step .segmented { align-self: stretch; }
+.step .segmented button { flex: 1; justify-content: center; }
 .segmented button {
   padding: 4px 12px;
   border-color: transparent;
@@ -471,3 +473,22 @@ textarea:hover:not(:disabled) { border-color: var(--line-strong); }
   .page-title { font-size: 24px; }
   .empty { padding: 20px; }
 }
+
+/* The preview on the whole screen: the video to its edges, the controls over it. */
+.viewer { display: contents; }
+.viewer.full { position: fixed; inset: 0; z-index: 100; display: block; background: #000; }
+.viewer.full .stage-area { position: absolute; inset: 0; height: auto; min-height: 0; margin: 0; background: none; }
+.viewer.full .stage { border-radius: 0; }
+.viewer.full .transport {
+  position: absolute;
+  inset: auto 0 0;
+  margin: 0;
+  padding: 40px max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  border: 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  transition: opacity 0.25s;
+}
+.viewer.full .time { color: #fff; }
+.viewer.full.idle { cursor: none; }
+.viewer.full.idle .transport { opacity: 0; }
+button.full-screen { padding: 7px; }
