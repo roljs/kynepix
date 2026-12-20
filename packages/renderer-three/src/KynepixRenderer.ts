@@ -275,9 +275,11 @@ export class KynepixRenderer {
     const cells = Math.max(4, Math.round(plan.surface.resolution * this.meshScale));
     // Inside a curve, the part behind the camera would keep the light out.
     const inside = plan.world.shape.kind === 'arc' || plan.world.shape.kind === 'tunnel';
+    // Pieces on their way, and photos inside each other, never bend.
+    const rigid = plan.pieces !== undefined || plan.world.kind === 'nested';
     plan.photos.forEach((p, index) => {
       const { pieces, distance } = piecesOf(plan, index);
-      const { geometry, base } = plan.flock ? creatureGeometry(plan.flock) : tileGeometry(p, pieces, longSide / cells, plan.pieces !== undefined);
+      const { geometry, base } = plan.flock ? creatureGeometry(plan.flock) : tileGeometry(p, pieces, longSide / cells, rigid);
       const look = new TileLook(plan);
       const mesh = new THREE.Mesh(geometry, look.material);
       mesh.matrixAutoUpdate = false;
