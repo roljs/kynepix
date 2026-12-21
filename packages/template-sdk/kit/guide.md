@@ -20,7 +20,7 @@ A `.kxt` file is a ZIP archive with these files, and no others:
 | `manifest.json` | yes | Who made it, which version, what it needs (below). |
 | `template.json` | yes | The template itself (section 2). |
 | `code/template.js` | with code | One JavaScript module, everything in one file (section 3). |
-| `assets/…` | no | Sounds and other files the template uses, such as `assets/whoosh.wav`. |
+| `assets/…` | no | Sounds, pictures, 3D models and other files the template uses, such as `assets/whoosh.wav` or `assets/tree.glb`. |
 | `preview.webp`, `preview.png`, `preview.jpg`, `preview.mp4` | no | A picture or a short clip shown with the template. |
 | `README.md`, `LICENSE` | no | For people. |
 
@@ -47,7 +47,7 @@ Limits: 50 MB in all, 2000 files, 4 MB of code. Paths use `/`, letters, digits, 
 - `version`: `x.y.z`, equal to `template.json`'s `version`. A file with the same id and a new version replaces the old one.
 - `description`: up to 400 characters; `name` up to 60.
 - `author.url`, `license`: optional. `app`: optional lowest Kynepix version, `x.y.z`.
-- `api`: the template API the code is written for. This kit describes `"1.0"`.
+- `api`: the template API the code is written for. This kit describes `"1.1"`; use `"1.0"` if the code does not call `ctx.model`, so that older apps can run it too.
 - `code`: `true` exactly when there is `code/template.js`.
 
 ## 2. template.json
@@ -177,7 +177,7 @@ export default function register(kit) {
 
 ### What a scene is told
 
-`ctx` (all moves): `renderer` (a `THREE.WebGPURenderer` the size of the video), `camera`, `width`, `height`, `aspect`, `quality` (`high`, `medium`, `low`), `params` (after the user's settings), `background` (a `THREE.Color`), `random()` (seeded), `seed`, `backend` (`webgpu` or `webgl2`), `asset(path)` (a file of the package in `assets/`, as an `ArrayBuffer`) and `texture(path)` (a picture of the package as a texture; load it in `setup`).
+`ctx` (all moves): `renderer` (a `THREE.WebGPURenderer` the size of the video), `camera`, `width`, `height`, `aspect`, `quality` (`high`, `medium`, `low`), `params` (after the user's settings), `background` (a `THREE.Color`), `random()` (seeded), `seed`, `backend` (`webgpu` or `webgl2`), `asset(path)` (a file of the package in `assets/`, as an `ArrayBuffer`) `texture(path)` (a picture of the package as a texture; load it in `setup`) and `model(path)` (a 3D model, below).
 
 `move`: `from` and `to` photos, `duration` in seconds, `seed`, `random()`. Each photo has `texture` (a `THREE.Texture`, sRGB), its pixel `width` and `height`, `rect` and `crop` (below).
 
@@ -210,6 +210,30 @@ The renderer is `WebGPURenderer`. In the sandbox it usually draws with WebGL 2, 
 - Render targets: `new THREE.RenderTarget(w, h)`, `ctx.renderer.setRenderTarget(rt)`, then back to `null`. Read one in TSL with `texture(rt.texture)`.
 - Draw with `ctx.renderer.render(scene, camera)`; any camera works, but `ctx.camera` shows the photos at rest.
 - Keep objects between frames; make them in `setup` or `enter`, not in `render`.
+
+### 3D models
+
+There are three ways to get a 3D object. Build it from Three.js geometries in code (best for simple or repeated shapes, and the only way that fits the text form). Read numbers of your own from a file with `ctx.asset` into a `BufferGeometry`. Or, with `"api": "1.1"`, load a glTF 2.0 model:
+
+```js
+async setup(ctx) {
+  const { scene, animations } = await ctx.model('assets/tree.glb');
+  scene.scale.setScalar(0.5);
+  this.scene.add(scene);
+  this.mixer = new THREE.AnimationMixer(scene);
+  if (animations[0]) this.mixer.clipAction(animations[0]).play();
+},
+render(ctx, frame) {
+  this.mixer.setTime(frame.t); // never mixer.update with a clock
+  ctx.renderer.render(this.scene, ctx.camera);
+},
+```
+
+- One `.glb` with its textures inside is simplest. A `.gltf` finds its buffers and pictures by their paths beside it in `assets/`. Pictures are PNG, JPEG or WebP.
+- Export **without** Draco, Meshopt or KTX2 compression: their decoders cannot run in the sandbox, and the template stops with an error that says so.
+- Materials arrive as node materials, so you can set `colorNode` and the like. Metal and glass need something to reflect: set `scene.environment`, for example with `new THREE.PMREMGenerator(ctx.renderer).fromScene(…)` in `setup`.
+- Keep models light: under about 300,000 triangles in view and textures of 2048 pixels or less. Repeat an object with `InstancedMesh`.
+- Only include models you may share, and name their authors in `README.md`.
 
 ## 4. How a move should feel
 
@@ -249,7 +273,7 @@ UklGRi…
 Before you answer, check each of these:
 
 1. `manifest.json` and `template.json` agree on `id` and `version`; the `id` is new and kebab-case.
-2. `formatVersion` is `"1.5.0"`, `api` is `"1.0"`, `photoCount.min` is at least 5.
+2. `formatVersion` is `"1.5.0"`, `api` is `"1.1"` if the code calls `ctx.model` and `"1.0"` otherwise, `photoCount.min` is at least 5.
 3. With code: `"code": true`, `layout.kind` is `"scene"`, and the name after the slash in `layout.scene` is registered with `kit.scene`.
 4. The code has exactly one `export default`, no `import`, no other exports, and no use of `document`, `window`, `fetch` or timers.
 5. Every `params` value a setting writes exists in `layout.params` with the same type.

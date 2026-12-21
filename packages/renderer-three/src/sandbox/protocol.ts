@@ -2,7 +2,7 @@
 // (specs/template-runtime). Only plain data and pictures cross.
 
 /** The version of the template API the runtime provides. */
-export const API_VERSION = '1.0';
+export const API_VERSION = '1.1';
 
 /** Seconds of a step of a template's simulation: always the same, so a video looks the same at any frame rate. */
 export const STEP = 1 / 60;

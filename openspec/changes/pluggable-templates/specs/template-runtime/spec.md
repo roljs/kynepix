@@ -11,6 +11,17 @@ A template's code SHALL be able to draw every move between two photos with Three
 - **WHEN** a template's code asks for a picture or a data file of its package
 - **THEN** it receives it, and nothing outside the package
 
+### Requirement: Models from files
+A template's code SHALL be able to load 3D models of its package in the glTF 2.0 format, as one `.glb` file or as a `.gltf` with its files beside it, with their pictures, materials and animations, without any network request. A model that cannot be read, or that needs a file the package does not have, SHALL stop the template with a message that names the model and the reason.
+
+#### Scenario: A model with its pictures and movement
+- **WHEN** a template's code asks for a `.glb` or `.gltf` model of its package
+- **THEN** it receives the model's scene with its pictures and materials, and its animations, ready to draw
+
+#### Scenario: A model that cannot be read
+- **WHEN** a model uses a compression the sandbox cannot decode, names a picture that is not in the package, or is not a glTF 2.0 file
+- **THEN** the template is stopped, and the user is told which model and why
+
 ### Requirement: Sandbox
 A template's code SHALL run in a sandbox that cannot reach files, projects, the network, storage, the page or the app: a worker in a frame with no origin, under a security policy that allows no connections. It SHALL receive only the API, its own assets, the photos and music analysis of the project being drawn, and its settings. The only output SHALL be frames. The app's own templates SHALL keep running in the app, outside the sandbox.
 

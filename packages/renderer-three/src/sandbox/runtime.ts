@@ -7,6 +7,7 @@
 // be shared with the app at run time.
 import * as TSL from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { loadModel, type Model } from './models';
 import { API_VERSION, STEP, type FrameRequest, type HostMessage, type MoveRequest, type WorkerMessage } from './protocol';
 
 /** What a template's code registers: how it draws the moves of a scene. */
@@ -66,6 +67,8 @@ export interface SceneContext {
   asset(path: string): ArrayBuffer | undefined;
   /** A picture of the package as a texture (sRGB, not flipped). */
   texture(path: string): Promise<THREE.Texture>;
+  /** A 3D model of the package (glTF 2.0: .glb or .gltf). Since API 1.1. */
+  model(path: string): Promise<Model>;
 }
 
 /** A small seeded generator (mulberry32). */
@@ -206,6 +209,7 @@ async function init(message: Extract<HostMessage, { type: 'init' }>) {
       if (!bytes) throw new Error(`the package has no file "${path}"`);
       return texture(await createImageBitmap(new Blob([bytes])));
     },
+    model: (path: string) => loadModel(path, (p) => message.assets[p]),
   });
   Math.random = seeded(message.seed);
   await scene.setup?.(ctx);

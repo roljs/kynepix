@@ -1,4 +1,4 @@
-// The Kynepix template API, version 1.0 (specs/template-runtime).
+// The Kynepix template API, version 1.1 (specs/template-runtime).
 //
 // A template's code is one JavaScript file, code/template.js, whose default
 // export is called once with the kit. It registers scenes with kit.scene;
@@ -10,7 +10,7 @@ import type * as TSL from 'three/tsl';
 
 /** What the default export of code/template.js receives. */
 export interface Kit {
-  /** The template API version this app provides, such as "1.0". */
+  /** The template API version this app provides, such as "1.1". */
   readonly api: string;
   /** Three.js (the WebGPU build, which also draws with WebGL 2). */
   readonly THREE: typeof THREE;
@@ -66,6 +66,19 @@ export interface SceneContext {
   asset(path: string): ArrayBuffer | undefined;
   /** A picture of the package (PNG, JPEG, WebP) as a texture: sRGB, not flipped. */
   texture(path: string): Promise<THREE.Texture>;
+  /**
+   * A 3D model of the package: glTF 2.0, as one .glb, or a .gltf with its files
+   * beside it. Its materials are node materials. Load it in setup. Not with
+   * Draco, Meshopt or KTX2 compression. Since API 1.1: put "api": "1.1" in the manifest.
+   */
+  model(path: string): Promise<Model>;
+}
+
+export interface Model {
+  /** Add it to your scene; find parts with getObjectByName. */
+  scene: THREE.Group;
+  /** For a THREE.AnimationMixer: call mixer.setTime(frame.t) in render. */
+  animations: THREE.AnimationClip[];
 }
 
 export interface PhotoInfo {

@@ -11,7 +11,7 @@ import type { Template } from '../template/schema';
 /** The format of the package file itself. */
 export const KXT_FORMAT = 'kxt/1';
 /** The version of the template API this app provides: templates may ask for any minor version up to it, of the same major version. */
-export const TEMPLATE_API = '1.0';
+export const TEMPLATE_API = '1.1';
 
 /** Limits of a package (design: Decision 1). */
 export const KXT_LIMITS = { bytes: 50 * 2 ** 20, entries: 2000, codeBytes: 4 * 2 ** 20 } as const;
@@ -189,7 +189,7 @@ export function builtinPackage(template: Template, appVersion: string): CheckedP
   const plain = { ...template } as Template & { $schema?: string };
   delete plain.$schema;
   return {
-    manifest: { format: KXT_FORMAT, id: template.id, name: template.name, version: template.version, description: template.description, author: { name: 'Kynepix' }, api: TEMPLATE_API, app: appVersion, code: false },
+    manifest: { format: KXT_FORMAT, id: template.id, name: template.name, version: template.version, description: template.description, author: { name: 'Kynepix' }, api: '1.0', app: appVersion, code: false },
     template: plain,
     files: {},
   };

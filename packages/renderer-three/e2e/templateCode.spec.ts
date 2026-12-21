@@ -193,6 +193,98 @@ export default (kit) => kit.scene('probe', {
   expect(r.centre).toEqual([0, 255, 0]);
 });
 
+/** A glTF model: a square 4 units wide with a green picture, that an animation moves aside in its second second. */
+function squareModel(kind: 'glb' | 'gltf', change: Record<string, unknown> = {}): Record<string, number[]> {
+  // A 1 x 1 green PNG.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg+M/wHwAEAQH/cetH5QAAAABJRU5ErkJggg==', 'base64');
+  const floats = (...n: number[]) => Buffer.from(new Float32Array(n).buffer);
+  const parts = [floats(-2, -2, 0, 2, -2, 0, 2, 2, 0, -2, 2, 0), floats(0, 1, 1, 1, 1, 0, 0, 0), Buffer.from(new Uint16Array([0, 1, 2, 0, 2, 3]).buffer), floats(0, 1, 2), floats(0, 0, 0, 0, 0, 0, 50, 0, 0), png];
+  let at = 0;
+  const views = parts.map((p) => {
+    const view = { buffer: 0, byteOffset: at, byteLength: p.length };
+    at += Math.ceil(p.length / 4) * 4;
+    return view;
+  });
+  const bin = Buffer.alloc(at);
+  parts.forEach((p, i) => p.copy(bin, views[i]!.byteOffset));
+  const json = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0, name: 'square' }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } }, extensions: { KHR_materials_unlit: {} } }],
+    textures: [{ source: 0 }],
+    images: [kind === 'glb' ? { bufferView: 5, mimeType: 'image/png' } : { uri: 'pictures/green.png' }],
+    animations: [{ channels: [{ sampler: 0, target: { node: 0, path: 'translation' } }], samplers: [{ input: 3, output: 4 }] }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 4, type: 'VEC3', min: [-2, -2, 0], max: [2, 2, 0] },
+      { bufferView: 1, componentType: 5126, count: 4, type: 'VEC2' },
+      { bufferView: 2, componentType: 5123, count: 6, type: 'SCALAR' },
+      { bufferView: 3, componentType: 5126, count: 3, type: 'SCALAR', min: [0], max: [2] },
+      { bufferView: 4, componentType: 5126, count: 3, type: 'VEC3' },
+    ],
+    bufferViews: views,
+    buffers: [{ byteLength: at, ...(kind === 'gltf' ? { uri: 'square.bin' } : {}) }],
+    extensionsUsed: ['KHR_materials_unlit'],
+    ...change,
+  };
+  const text = JSON.stringify(json);
+  if (kind === 'gltf') return { 'assets/models/square.gltf': [...Buffer.from(text)], 'assets/models/square.bin': [...bin], 'assets/models/pictures/green.png': [...png] };
+  const padded = Buffer.from(text.padEnd(Math.ceil(text.length / 4) * 4));
+  const word = (...n: number[]) => Buffer.from(new Uint32Array(n).buffer);
+  return { 'assets/models/square.glb': [...Buffer.concat([word(0x46546c67, 2, 28 + padded.length + bin.length, padded.length, 0x4e4f534a), padded, word(bin.length, 0x004e4942), bin])] };
+}
+
+const modelCode = (path: string) => `
+export default (kit) => kit.scene('probe', {
+  async setup(ctx) {
+    const { THREE } = kit;
+    const model = await ctx.model('${path}');
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0xff0000);
+    this.scene.add(model.scene);
+    this.mixer = new THREE.AnimationMixer(model.scene);
+    this.mixer.clipAction(model.animations[0]).play();
+    if (!model.scene.getObjectByName('square').material.isNodeMaterial) throw new Error('not a node material');
+  },
+  // The first half of the move shows the start of the animation, the second half its end.
+  render(ctx, frame) { this.mixer.setTime(frame.u < 0.5 ? 0.5 : 1.99); ctx.renderer.render(this.scene, ctx.camera); },
+});`;
+
+// Scenario: A model with its pictures and movement
+for (const kind of ['glb', 'gltf'] as const)
+  test(`a .${kind} model of the package is drawn with its picture, and moves with its animation`, async ({ page }) => {
+    await init(page, { pkg: { ...probe(modelCode(`assets/models/square.${kind}`)), files: squareModel(kind) } });
+    const r = await page.evaluate(async () => {
+      const m = window.harness.plan()!.moves[0]!;
+      await window.snap('before', m.start + 0.4 * (m.end - m.start));
+      await window.snap('after', m.start + 0.6 * (m.end - m.start));
+      return { before: window.centre('before'), after: window.centre('after'), failures: window.harness.failures() };
+    });
+    expect(r.failures).toEqual([]);
+    expect(r.before).toEqual([0, 255, 0]);
+    expect(r.after).toEqual([255, 0, 0]);
+  });
+
+// Scenario: A model that cannot be read
+for (const [name, files, reason] of [
+  ['compressed', squareModel('glb', { extensionsUsed: ['KHR_draco_mesh_compression'] }), 'uses Draco compression'],
+  ['without its picture', Object.fromEntries(Object.entries(squareModel('gltf')).filter(([p]) => !p.endsWith('.png'))), 'needs "assets/models/pictures/green.png", which is not in the package'],
+  ['of another kind', { 'assets/models/square.glb': [...Buffer.from('not a model')] }, 'is not a glTF 2.0 file'],
+] as const)
+  test(`a model ${name} is refused with the reason`, async ({ page }) => {
+    const kept: Record<string, number[]> = { ...files } as never;
+    await init(page, { pkg: { ...probe(modelCode(`assets/models/square.${'assets/models/square.gltf' in kept ? 'gltf' : 'glb'}`)), files: kept } });
+    const failures = await page.evaluate(async () => {
+      const m = window.harness.plan()!.moves[0]!;
+      await window.snap('middle', (m.start + m.end) / 2);
+      return window.harness.failures();
+    });
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain(reason);
+  });
+
 // Scenario: Failures stay contained
 for (const [name, code, limit] of [
   ['a frame that never ends', `export default (kit) => kit.scene('probe', { render() { for (;;) {} } });`, 1500],

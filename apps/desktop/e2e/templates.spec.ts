@@ -47,7 +47,7 @@ test('a template file is added, plays with its own code, is shared and removed',
   await expect(confirm).toContainText('Ink Bloom');
   await expect(confirm).toContainText('cannot reach the internet');
   await confirm.getByRole('button', { name: 'Add template' }).click();
-  expect(existsSync(path.join(env.userData, 'templates', 'ink-bloom.kxt'))).toBe(true);
+  await expect.poll(() => existsSync(path.join(env.userData, 'templates', 'ink-bloom.kxt'))).toBe(true);
 
   const card = page.getByRole('button', { name: /Ink Bloom/ });
   await expect(card).toContainText('runs its own code');

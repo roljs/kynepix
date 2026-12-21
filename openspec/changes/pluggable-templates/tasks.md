@@ -27,6 +27,8 @@
 - [x] 5.3 Template kit: types, examples, `kxt pack`, `check`, `text`, `unpack`; development mode in the desktop app
 - [x] 5.4 Guide for template authors (the AI kit, and `docs/template-format.md`)
 
+- [x] 5.5 3D models from packages: `ctx.model` for `.glb` and `.gltf` (API 1.1)
+
 ## 6. Sound
 
 - [x] 6.1 Sounds in packages, and rules for when they play
