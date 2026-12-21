@@ -575,18 +575,22 @@ export class KynepixRenderer {
   /** Renders a world state and resolves once the GPU work is submitted. */
   async render(state: WorldState): Promise<void> {
     if (!this.plan) throw new Error('setPlan must be called before render');
+    // The template's picture first: the frame and the picture over it are then
+    // drawn in one go. Drawn apart, the browser would show the next frame's
+    // start before ever showing the picture (specs/template-runtime).
+    const picture = state.scene && state.scene.share > 0 ? await this.scenePicture(state.scene) : undefined;
     this.pose(state);
     // Three.js redraws shadows once per screen refresh. An export draws many
     // frames in that time, and each needs shadows of its own.
     (this.renderer as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
     this.renderer.render(this.scene, this.camera);
-    if (state.scene && state.scene.share > 0) await this.drawScene(state.scene);
+    if (picture) this.overlay.draw(this.renderer, picture, state.scene!.share);
   }
 
-  /** The template's own picture of a move, over the photo at rest. */
-  private async drawScene(state: SceneState) {
+  /** The template's own picture of a move, to lay over the photo at rest. */
+  private async scenePicture(state: SceneState): Promise<ImageBitmap | undefined> {
     const sandbox = await this.sceneSandbox();
-    if (!sandbox || sandbox.failed) return;
+    if (!sandbox || sandbox.failed) return undefined;
     try {
       if (this.sandbox!.move !== state.move.index) {
         const [fromImage, toImage] = await Promise.all([this.bitmapOf(state.move.from.photoId), this.bitmapOf(state.move.to.photoId)]);
@@ -594,10 +598,10 @@ export class KynepixRenderer {
         sandbox.move({ index: state.move.index, from: { rect: from.rect, crop: from.crop }, to: { rect: to.rect, crop: to.crop }, fromImage, toImage, duration: state.move.duration, seed: state.move.seed });
         this.sandbox!.move = state.move.index;
       }
-      const bitmap = await sandbox.frameAt({ index: state.move.index, t: state.t, level: state.level, beat: state.pulse });
-      this.overlay.draw(this.renderer, bitmap, state.share);
+      return await sandbox.frameAt({ index: state.move.index, t: state.t, level: state.level, beat: state.pulse });
     } catch (err) {
       this.failTemplate(err);
+      return undefined;
     }
   }
 

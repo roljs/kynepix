@@ -9,6 +9,11 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
 });
 
+// The page asks for the new version to take over now, rather than once every old page is closed.
+self.addEventListener('message', (e) => {
+  if (e.data === 'use-new-version') void self.skipWaiting();
+});
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches

@@ -146,6 +146,30 @@ export default function register(kit) {
   expect(r.centre).toEqual([0, 255, 0]);
 });
 
+// Scenario: Behaviours from code, as the preview plays in real time: what is on screen, not a frame drawn on request
+test('while the preview plays, the screen shows the template\'s picture during a move', async ({ page }) => {
+  const green = `export default (kit) => kit.scene('probe', { render(ctx) { ctx.renderer.setClearColor(0x00ff00, 1); ctx.renderer.clear(); } });`;
+  expect((await init(page, { pkg: probe(green) })).ok).toBe(true);
+  const m = await page.evaluate(() => window.harness.plan()!.moves[0]!);
+  await page.evaluate((t) => window.harness.preview.seek(t), m.start - 0.2);
+  await page.evaluate(() => window.harness.preview.play());
+  // The middle of the move, where the template's picture covers the frame.
+  const middle = [m.start + 0.3 * (m.end - m.start), m.start + 0.7 * (m.end - m.start)];
+  await expect.poll(() => page.evaluate(() => window.harness.preview.status().time), { timeout: 60_000, intervals: [20] }).toBeGreaterThan(middle[0]!);
+  const shot = await page.locator('#view').screenshot();
+  const time = await page.evaluate(() => window.harness.preview.status().time);
+  await page.evaluate(() => window.harness.preview.pause());
+  expect(time).toBeLessThan(middle[1]!);
+  const centre = await page.evaluate(async (png) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const c = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+    c.drawImage(image, 0, 0);
+    return [...c.getImageData(image.width >> 1, image.height >> 1, 1, 1).data.slice(0, 3)];
+  }, shot.toString('base64'));
+  expect(centre).toEqual([0, 255, 0]);
+  expect(await page.evaluate(() => window.harness.failures())).toEqual([]);
+});
+
 // Scenario: Behaviours from code (the package's own files)
 test('the code reads its own assets, and nothing else', async ({ page }) => {
   const code = `

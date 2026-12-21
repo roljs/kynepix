@@ -21,6 +21,13 @@ Once it has been opened, the web app SHALL start and work without a network conn
 - **WHEN** the user has opened the web app before and opens it again without a connection
 - **THEN** it starts, shows the projects, and can open, play and export one
 
+### Requirement: Updates
+When a new version of the web app has been downloaded, the app SHALL say so and offer to use it at once, rather than wait until every open page of the old version is closed. It SHALL look for a new version whenever it comes back to the screen.
+
+#### Scenario: Phone that never closes the app
+- **WHEN** a new version is published while the app stays open in the background on a phone
+- **THEN** the next time the user returns to it, the app says a new version is ready, and one tap opens it, with the projects as they were
+
 ### Requirement: Installable
 The web app SHALL offer what browsers need to install it as an app or add it to a phone's home screen.
 
