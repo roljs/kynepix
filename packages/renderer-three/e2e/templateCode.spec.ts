@@ -152,6 +152,13 @@ test('while the preview plays, the screen shows the template\'s picture during a
   expect((await init(page, { pkg: probe(green) })).ok).toBe(true);
   const m = await page.evaluate(() => window.harness.plan()!.moves[0]!);
   await page.evaluate((t) => window.harness.preview.seek(t), m.start - 0.2);
+  // The clock runs five times slower, so that a slow machine can take its screenshot before the move is over.
+  // The screen still refreshes at its own pace, which is what this test is about.
+  await page.evaluate(() => {
+    const now = performance.now.bind(performance);
+    const from = now();
+    performance.now = () => from + (now() - from) / 5;
+  });
   await page.evaluate(() => window.harness.preview.play());
   // The middle of the move, where the template's picture covers the frame.
   const middle = [m.start + 0.3 * (m.end - m.start), m.start + 0.7 * (m.end - m.start)];
