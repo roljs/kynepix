@@ -55,11 +55,19 @@ On import and in development mode, the app SHALL check the package before instal
 - **THEN** it is not installed, and the reason is shown
 
 ### Requirement: Failures stay contained
-A template whose code throws an error, does not start within 30 seconds, takes more than 8 seconds for a frame, or cannot run SHALL be stopped without affecting the app or the project. The preview SHALL say what happened and go on with the photos at rest; an export SHALL stop with an error rather than produce a broken video.
+A template whose code throws an error, does not start within 30 seconds, takes more than 8 seconds for a frame, or cannot run SHALL be stopped without affecting the app or the project. The preview SHALL say what happened and go on with the photos at rest; an export SHALL stop with an error rather than produce a broken video. Changing a setting, the photos or the size while a frame is being made SHALL NOT count as a failure, and code that stopped SHALL be started again when a setting changes.
 
 #### Scenario: Endless loop
 - **WHEN** a template's code never returns
 - **THEN** within a few seconds the preview shows an error, the video goes on with the photos, and the studio still works
+
+#### Scenario: Setting changed while a frame is made
+- **WHEN** the user drags a setting of a template while its preview plays
+- **THEN** the code starts again with the latest value, what was under way is dropped without an error, and the transitions go on
+
+#### Scenario: Tried again after a failure
+- **WHEN** a template's code stopped and the user changes a setting
+- **THEN** the code is started afresh
 
 ### Requirement: Versions of the API
 A template SHALL declare the API version it was written for. The app SHALL run templates of every minor version of its current major version, and of the previous major version.

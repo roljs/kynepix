@@ -183,6 +183,15 @@ async function init(opts: InitOptions = {}) {
   return { ok: true as const, backend: renderer.backend, plan };
 }
 
+/** Changes the settings of a template's code as the studio does: a new plan for the same renderer, and a new player. */
+function changeParams(params: Record<string, number | string | boolean>) {
+  plan = { ...plan!, scene: { ...plan!.scene!, params } };
+  sim = new WorldSimulator(plan);
+  player!.dispose();
+  renderer!.setPlan(plan, images);
+  player = new PreviewPlayer(renderer!, sim);
+}
+
 const preview = {
   play: () => player!.play(),
   pause: () => player!.pause(),
@@ -579,8 +588,9 @@ declare global {
       cropCheck: typeof cropCheck;
       fidelity: typeof fidelity;
       failures: () => string[];
+      changeParams: typeof changeParams;
     };
   }
 }
 
-window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, pixels, heldCoverage, plan: () => plan, preview, exportClip, cropCheck, fidelity, failures: () => [...failures] };
+window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, pixels, heldCoverage, plan: () => plan, preview, exportClip, cropCheck, fidelity, failures: () => [...failures], changeParams };

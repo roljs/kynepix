@@ -78,9 +78,9 @@ test('a template file is added, plays with its own code, is shared and removed',
   const shared = path.join(env.files, 'shared.kxt');
   answer(env, 'save-template', shared);
   await page.getByRole('button', { name: 'Save as a file to share' }).click();
-  await expect.poll(() => existsSync(shared)).toBe(true);
-  const back = readKxt(new Uint8Array(readFileSync(shared)));
-  expect(back.ok && back.value.code).toBe(inkBloom().code);
+  // The file is there before all of it is written.
+  const back = () => existsSync(shared) && readKxt(new Uint8Array(readFileSync(shared)));
+  await expect.poll(() => { const kxt = back(); return kxt && kxt.ok && kxt.value.code; }).toBe(inkBloom().code);
 
   // Removed: the project says what it misses.
   await page.getByRole('button', { name: 'Remove from this device' }).click();

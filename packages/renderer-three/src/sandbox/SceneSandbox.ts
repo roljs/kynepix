@@ -21,6 +21,9 @@ export class TemplateFailure extends Error {
 /** How long the sandbox may take, in milliseconds, to start, and to draw one frame. */
 export const LIMITS = { start: 30_000, frame: 8_000 };
 
+/** Why a sandbox that the app ended gives no more frames. */
+const ENDED = 'the template was closed';
+
 type InitMessage = Extract<HostMessage, { type: 'init' }>;
 
 export class SceneSandbox {
@@ -45,9 +48,10 @@ export class SceneSandbox {
     };
   }
 
-  /** Starts a sandbox for a template's code, and the scene the plan names. */
-  static async open(code: string, init: Omit<InitMessage, 'type'>, onFailure?: (e: TemplateFailure) => void): Promise<SceneSandbox> {
+  /** Starts a sandbox for a template's code, and the scene the plan names. The signal ends it, whether it has started or not. */
+  static async open(code: string, init: Omit<InitMessage, 'type'>, { onFailure, signal }: { onFailure?: (e: TemplateFailure) => void; signal?: AbortSignal } = {}): Promise<SceneSandbox> {
     const { runtime, frameScript, frameHash } = await import('virtual:kynepix-sandbox');
+    if (signal?.aborted) throw new TemplateFailure(ENDED);
     const frame = document.createElement('iframe');
     frame.sandbox.add('allow-scripts');
     frame.setAttribute('aria-hidden', 'true');
@@ -58,9 +62,12 @@ export class SceneSandbox {
     const channel = new MessageChannel();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let listener: ((e: MessageEvent) => void) | undefined;
+    let abort: (() => void) | undefined;
     try {
       const ready = await new Promise<{ backend: 'webgpu' | 'webgl2' }>((resolve, reject) => {
         timer = setTimeout(() => reject(new TemplateFailure('the template took too long to start')), LIMITS.start);
+        abort = () => reject(new TemplateFailure(ENDED));
+        signal?.addEventListener('abort', abort);
         listener = (e: MessageEvent) => {
           if (e.source !== frame.contentWindow || typeof e.data !== 'object' || e.data === null) return;
           if (e.data.kynepixSandbox === 'ready') frame.contentWindow!.postMessage({ source: `${runtime}\n${codeAsScript(code)}`, port: channel.port2 }, '*', [channel.port2]);
@@ -81,7 +88,13 @@ export class SceneSandbox {
         if (e.source === frame.contentWindow && e.data?.kynepixSandbox === 'error') sandbox.fail(new TemplateFailure(String(e.data.message)));
       };
       addEventListener('message', after);
-      sandbox.cleanup = () => removeEventListener('message', after);
+      const end = () => sandbox.dispose();
+      signal?.addEventListener('abort', end);
+      sandbox.cleanup = () => {
+        removeEventListener('message', after);
+        signal?.removeEventListener('abort', end);
+      };
+      if (signal?.aborted) sandbox.dispose(); // between its start and now
       return sandbox;
     } catch (err) {
       frame.remove();
@@ -90,6 +103,7 @@ export class SceneSandbox {
     } finally {
       clearTimeout(timer);
       if (listener) removeEventListener('message', listener);
+      if (abort) signal?.removeEventListener('abort', abort);
     }
   }
 
@@ -118,21 +132,25 @@ export class SceneSandbox {
 
   private fail(error: TemplateFailure) {
     if (this.failure) return;
+    this.end(error);
+    this.onFailure?.(error);
+  }
+
+  /** Ends the sandbox. Frames still waited for are refused; that is not a failure of the template. */
+  dispose() {
+    if (!this.failure) this.end(new TemplateFailure(ENDED));
+  }
+
+  /** The frame goes, and with it the worker and all it holds. Nothing is left waiting. */
+  private end(error: TemplateFailure) {
     this.failure = error;
     for (const w of this.waiting.values()) {
       clearTimeout(w.timer);
       w.reject(error);
     }
     this.waiting.clear();
-    this.dispose();
-    this.onFailure?.(error);
-  }
-
-  /** Ends the sandbox: the frame goes, and with it the worker and all it holds. */
-  dispose() {
     this.cleanup();
     this.port.close();
     this.frame.remove();
-    if (!this.failure) for (const w of this.waiting.values()) clearTimeout(w.timer);
   }
 }

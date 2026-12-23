@@ -208,6 +208,15 @@ const SUN_SHARE = 0.45;
 const SUN_INTENSITY = (SUN_SHARE * Math.PI) / SUN_DIRECTION.z;
 const AMBIENT_INTENSITY = (1 - SUN_SHARE) * Math.PI;
 
+/** One start of a template's code. A frame begun with one must never use, or be blamed on, the one after it. */
+interface SandboxSession {
+  key: string;
+  ready: Promise<SceneSandbox | undefined>;
+  stop: AbortController;
+  /** The move it was last told of. */
+  move?: number;
+}
+
 export class KynepixRenderer {
   readonly backend: GraphicsBackend;
   private readonly renderer: THREE.WebGPURenderer;
@@ -234,7 +243,7 @@ export class KynepixRenderer {
   private readonly cloud = new ParticleCloud(WHITE, SUN_DIRECTION);
   /** The latest image of each photo, for templates whose code draws the moves. */
   private readonly images = new Map<string, PhotoImage>();
-  private sandbox?: { key: string; ready: Promise<SceneSandbox | undefined>; move?: number };
+  private sandbox?: SandboxSession;
   private sceneFailure?: TemplateFailure;
   private readonly onTemplateFailure?: (error: TemplateFailure) => void;
   /** The template's picture over the app's own: a quad covering the frame. */
@@ -290,6 +299,8 @@ export class KynepixRenderer {
       this.textures.delete(image);
     }
     this.plan = plan;
+    // Code that stopped is started again for the new plan, even with the same settings.
+    if (this.sceneFailure) this.closeSandbox();
     this.sceneFailure = undefined;
     if (this.sandbox) this.sandbox.move = undefined;
     this.images.clear();
@@ -572,13 +583,15 @@ export class KynepixRenderer {
     part.mesh.dispose();
   }
 
-  /** Renders a world state and resolves once the GPU work is submitted. */
+  /** Renders a world state and resolves once the GPU work is submitted. Draws nothing if another plan is set meanwhile. */
   async render(state: WorldState): Promise<void> {
-    if (!this.plan) throw new Error('setPlan must be called before render');
+    const { plan } = this;
+    if (!plan) throw new Error('setPlan must be called before render');
     // The template's picture first: the frame and the picture over it are then
     // drawn in one go. Drawn apart, the browser would show the next frame's
     // start before ever showing the picture (specs/template-runtime).
     const picture = state.scene && state.scene.share > 0 ? await this.scenePicture(state.scene) : undefined;
+    if (this.plan !== plan) return picture?.close();
     this.pose(state);
     // Three.js redraws shadows once per screen refresh. An export draws many
     // frames in that time, and each needs shadows of its own.
@@ -589,18 +602,27 @@ export class KynepixRenderer {
 
   /** The template's own picture of a move, to lay over the photo at rest. */
   private async scenePicture(state: SceneState): Promise<ImageBitmap | undefined> {
-    const sandbox = await this.sceneSandbox();
-    if (!sandbox || sandbox.failed) return undefined;
+    const { plan } = this;
+    const session = this.sceneSandbox();
+    // Whether the settings, the photos or the size changed while this frame waited: it is not wanted any more.
+    const stale = () => this.sandbox !== session || this.plan !== plan;
+    const sandbox = await session?.ready;
+    if (!session || !sandbox || sandbox.failed || stale()) return undefined;
     try {
-      if (this.sandbox!.move !== state.move.index) {
+      if (session.move !== state.move.index) {
         const [fromImage, toImage] = await Promise.all([this.bitmapOf(state.move.from.photoId), this.bitmapOf(state.move.to.photoId)]);
+        if (stale()) {
+          fromImage.close();
+          toImage.close();
+          return undefined;
+        }
         const { from, to } = state.move;
         sandbox.move({ index: state.move.index, from: { rect: from.rect, crop: from.crop }, to: { rect: to.rect, crop: to.crop }, fromImage, toImage, duration: state.move.duration, seed: state.move.seed });
-        this.sandbox!.move = state.move.index;
+        session.move = state.move.index;
       }
       return await sandbox.frameAt({ index: state.move.index, t: state.t, level: state.level, beat: state.pulse });
     } catch (err) {
-      this.failTemplate(err);
+      if (!stale()) this.failTemplate(err);
       return undefined;
     }
   }
@@ -612,36 +634,40 @@ export class KynepixRenderer {
   }
 
   /** The sandbox for the plan's scene, started when first needed and kept while the scene, its settings and the frame stay the same. */
-  private sceneSandbox(): Promise<SceneSandbox | undefined> {
+  private sceneSandbox(): SandboxSession | undefined {
     const plan = this.plan!;
-    if (!plan.scene || this.sceneFailure) return Promise.resolve(undefined);
+    if (!plan.scene || this.sceneFailure) return undefined;
     const size = this.renderer.getSize(new THREE.Vector2());
     const key = JSON.stringify([plan.scene, plan.seed, plan.quality, size.x, size.y]);
-    if (this.sandbox?.key === key) return this.sandbox.ready;
+    if (this.sandbox?.key === key) return this.sandbox;
     this.closeSandbox();
     const namespace = plan.scene.name.split('/')[0]!;
     const template = templateCode.get(namespace);
     if (template === undefined) {
       this.failTemplate(new TemplateFailure(`the code of "${namespace}" is not installed`));
-      return Promise.resolve(undefined);
+      return undefined;
     }
     const assets = Object.fromEntries(Object.entries(template.assets).map(([path, bytes]) => [path, bytes.slice().buffer]));
+    const stop = new AbortController();
+    const failed = (err: unknown) => {
+      if (this.sandbox === session) this.failTemplate(err);
+      return undefined;
+    };
     const ready = SceneSandbox.open(
       template.code,
       { assets, scene: plan.scene.name, width: size.x, height: size.y, fov: plan.camera.verticalFovDeg, quality: plan.quality, params: plan.scene.params, seed: plan.seed, background: `#${BACKGROUND.toString(16).padStart(6, '0')}`, forceWebGL: this.backend === 'webgl2' },
-      (e) => this.failTemplate(e),
-    ).catch((err: unknown) => {
-      this.failTemplate(err);
-      return undefined;
-    });
-    this.sandbox = { key, ready };
-    return ready;
+      { onFailure: failed, signal: stop.signal },
+    ).catch(failed);
+    const session: SandboxSession = { key, ready, stop };
+    this.sandbox = session;
+    return session;
   }
 
+  /** Ends the template's code at once, also while it is still starting. */
   private closeSandbox() {
     const old = this.sandbox;
     this.sandbox = undefined;
-    void old?.ready.then((s) => s?.dispose());
+    old?.stop.abort();
   }
 
   /** A copy of a photo's image for the template's code: no larger than the frame needs. */

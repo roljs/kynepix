@@ -177,6 +177,62 @@ test('while the preview plays, the screen shows the template\'s picture during a
   expect(await page.evaluate(() => window.harness.failures())).toEqual([]);
 });
 
+// Scenario: Settings changed while the preview draws
+for (const [name, params] of [
+  ['another value', (i: number) => ({ step: i })],
+  ['the same value again', () => ({ step: 0 })],
+] as const)
+  test(`changing a setting while a frame is being made keeps the transitions: ${name}`, async ({ page }) => {
+    // Slow to start and to draw, so that changes come at every stage of both.
+    const code = `
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+export default (kit) => kit.scene('probe', {
+  async setup() { await wait(120); },
+  async enter() { await wait(60); },
+  render(ctx) { ctx.renderer.setClearColor(0x00ff00, 1); ctx.renderer.clear(); },
+});`;
+    await init(page, { pkg: probe(code), frameLimitMs: 1500 });
+    const values = Array.from({ length: 24 }, (_, i) => params(i));
+    const r = await page.evaluate(async (values) => {
+      const moves = window.harness.plan()!.moves;
+      const middle = (i: number) => (moves[i % 3]!.start + moves[i % 3]!.end) / 2;
+      const left: Promise<void>[] = [];
+      for (const [i, v] of values.entries()) {
+        left.push(window.harness.preview.seek(middle(i)));
+        await new Promise((ok) => setTimeout(ok, i * 25));
+        window.harness.changeParams(v);
+      }
+      await window.harness.preview.seek(middle(1));
+      // Past the time a frame may take: nothing left behind may fail by then.
+      await new Promise((ok) => setTimeout(ok, 2000));
+      const settled = await Promise.race([Promise.all(left).then(() => true), new Promise((ok) => setTimeout(ok, 500, false))]);
+      await window.snap('middle', middle(2));
+      return { settled, centre: window.centre('middle'), failures: window.harness.failures(), frames: document.querySelectorAll('iframe').length };
+    }, values);
+    expect(r).toEqual({ settled: true, centre: [0, 255, 0], failures: [], frames: 1 });
+  });
+
+// Scenario: Settings changed after a failure
+test('a template whose code stopped is tried again when a setting changes', async ({ page }) => {
+  // Fails once per start, when told to; the same settings then have to start it afresh.
+  const code = `
+export default (kit) => kit.scene('probe', {
+  render(ctx, frame) {
+    if (frame.move.index === 0) throw new Error('broken on purpose');
+    ctx.renderer.setClearColor(0x00ff00, 1); ctx.renderer.clear();
+  },
+});`;
+  await init(page, { pkg: probe(code) });
+  const r = await page.evaluate(async () => {
+    const [a, b] = window.harness.plan()!.moves;
+    await window.harness.preview.seek((a!.start + a!.end) / 2);
+    window.harness.changeParams({});
+    await window.snap('middle', (b!.start + b!.end) / 2);
+    return { centre: window.centre('middle'), failures: window.harness.failures().length };
+  });
+  expect(r).toEqual({ centre: [0, 255, 0], failures: 1 });
+});
+
 // Scenario: Behaviours from code (the package's own files)
 test('the code reads its own assets, and nothing else', async ({ page }) => {
   const code = `
