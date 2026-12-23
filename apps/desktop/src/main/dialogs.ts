@@ -15,6 +15,10 @@ export interface Dialogs {
   saveVideo(defaultPath: string): Promise<string | null>;
   /** Asks whether to replace a file the save dialog did not ask about. */
   confirmReplace(file: string): Promise<boolean>;
+  /** A template file to import. */
+  openTemplate(): Promise<string | null>;
+  /** Where to save a template file. */
+  saveTemplate(defaultPath: string): Promise<string | null>;
 }
 
 const ext = (list: readonly string[]) => list.map((e) => e.slice(1));
@@ -51,6 +55,26 @@ export function systemDialogs(win: () => BrowserWindow | undefined): Dialogs {
         defaultPath,
         filters: [{ name: 'MP4 video', extensions: ['mp4'] }],
         // Windows and macOS always ask before replacing; this makes Linux ask too.
+        properties: ['showOverwriteConfirmation', 'createDirectory'],
+      });
+      return r.canceled || !r.filePath ? null : r.filePath;
+    },
+    async openTemplate() {
+      const r = await dialog.showOpenDialog(parent(), {
+        title: 'Add a template',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Kynepix template', extensions: ['kxt', 'md', 'txt'] },
+          { name: 'All files', extensions: ['*'] },
+        ],
+      });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+    async saveTemplate(defaultPath) {
+      const r = await dialog.showSaveDialog(parent(), {
+        title: 'Save template',
+        defaultPath,
+        filters: [{ name: 'Kynepix template', extensions: ['kxt'] }],
         properties: ['showOverwriteConfirmation', 'createDirectory'],
       });
       return r.canceled || !r.filePath ? null : r.filePath;
@@ -93,6 +117,11 @@ export function scriptedDialogs(folder: string): Dialogs {
         if (!a.replace) return null;
       }
       return a.path;
+    },
+    openTemplate: async () => (await answer<string>('template')) ?? null,
+    async saveTemplate(defaultPath) {
+      await log(`save-template-default ${path.basename(defaultPath)}`);
+      return (await answer<string>('save-template')) ?? null;
     },
     async confirmReplace(file) {
       await log(`replace? ${path.basename(file)}`);

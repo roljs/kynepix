@@ -35,6 +35,22 @@ const kynepix: KynepixBridge = {
     saved: (path) => ({ text: `Saved ${path}`, action: 'Show in folder' }),
     reveal: call('export:reveal'),
   },
+  templates: {
+    list: call('templates:list'),
+    save: call('templates:save'),
+    remove: call('templates:remove'),
+    pick: call('templates:pick'),
+    saveAs: call('templates:saveAs'),
+    develop(onFiles) {
+      ipcRenderer.removeAllListeners('templates:files');
+      ipcRenderer.on('templates:files', (_e, files: Record<string, Uint8Array>) => onFiles(files));
+      return ipcRenderer.invoke('templates:develop') as Promise<string | null>;
+    },
+    stopDeveloping: () => {
+      ipcRenderer.removeAllListeners('templates:files');
+      return ipcRenderer.invoke('templates:stopDeveloping') as Promise<void>;
+    },
+  },
   onBeforeClose(handler) {
     ipcRenderer.removeAllListeners('app:flush');
     ipcRenderer.on('app:flush', () => {

@@ -2,7 +2,7 @@
 
 Kynepix turns your photos into videos. Your photos are laid out in a 3D world, and a camera flies between them while the world bends, ripples and tilts. If you add music, it can set the pace, with quick cuts in loud passages and longer looks in quiet ones, and make your photos move with the sound. Everything runs on your own device: no account, no cloud, and your photos never leave the device.
 
-It runs as a desktop app on Windows and Mac, and as a web app in the browser, also on phones. It has nine templates: **Collage Plane**, **Kinetic Mosaic**, **Assembly Point**, **Mobile**, **Endless Stairs**, **Infinite Zoom**, **Flock**, **Shapeshifter** and **Point Cloud**.
+It runs as a desktop app on Windows and Mac, and as a web app in the browser, also on phones. It has nine templates: **Collage Plane**, **Kinetic Mosaic**, **Assembly Point**, **Mobile**, **Endless Stairs**, **Infinite Zoom**, **Flock**, **Shapeshifter** and **Point Cloud**. More can be added from `.kxt` files, which anyone can write, by hand or by asking an AI model to follow <https://kynepix.web.app/kit/>; a template may bring code that draws its moves, which runs in a sandbox with no way to reach your files or the internet.
 
 ## Using the app
 
@@ -89,6 +89,7 @@ CI also builds the installer, installs it silently, launches the installed app a
 | `packages/core` | Engine-neutral TypeScript core: template format and validation, seeded randomness, scene planning, camera and surface simulation, music analysis, project model. No graphics, DOM or Node APIs (enforced by lint). |
 | `packages/renderer-three` | Draws the core's world state with Three.js (WebGPU, falling back to WebGL2), the real-time preview player, and frame-exact MP4 export (WebCodecs through Mediabunny). |
 | `packages/templates` | Built-in templates as JSON data, and the generated template JSON Schema. See `docs/template-format.md`. |
+| `packages/template-sdk` | For template authors: the template API's types, the `kxt` command (`pack`, `check`, `text`, `unpack`), examples, and the AI kit that the web app publishes at `/kit/`. |
 | `packages/studio` | The interface both apps share, in React. It reaches files, projects and the export destination only through the bridge in `src/bridge.ts`. |
 | `apps/desktop` | The Electron app: main process (files, projects, export writing) and the bridge to it. |
 | `apps/web` | The web app: the same bridge on browser storage, and the service worker for offline use. |

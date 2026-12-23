@@ -126,6 +126,25 @@ export async function createWebBridge(): Promise<KynepixBridge> {
       },
     },
     export: createExports(smallDevice),
+    templates: {
+      list: () => db.all('templates'),
+      save: (id, kxt) => db.put('templates', kxt, id),
+      remove: (id) => db.delete('templates', [id]),
+      async pick() {
+        // Phones may grey out files of a kind they do not know: there, any file can be chosen, and the studio checks it.
+        const [file] = await pickFiles({ accept: smallDevice ? undefined : '.kxt,.md,.txt' });
+        return file ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } : null;
+      },
+      async saveAs(fileName, bytes) {
+        const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }));
+        const a = Object.assign(document.createElement('a'), { href: url, download: fileName });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        return true;
+      },
+    },
     onBeforeClose(handler) {
       beforeClose = handler;
     },

@@ -7,3 +7,4 @@ export * from './plan/index';
 export * from './sim/index';
 export * from './music/index';
 export * from './project/index';
+export * from './package/index';

@@ -1,6 +1,6 @@
 // The web app in Chromium (specs/web-app, and the browser scenarios of photo-import, project-storage and video-export).
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { clickTrack, ffprobe, hasFfprobe, makeEnv, photoFolder, TWELVE } from '../../desktop/e2e/helpers';
 
@@ -238,6 +238,31 @@ test('photos the browser has removed are listed and found again', async ({ page 
 });
 
 // Scenario: Add to the home screen
+// Scenario: Updates
+test('says when a new version is ready, and switches to it when asked', async ({ page }) => {
+  await page.goto('/');
+  await offlineReady(page);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await expect(page.locator('#update-ready')).toHaveCount(0);
+  // The server now has another version of the app: the same file with another version name, the same length.
+  const file = path.resolve(import.meta.dirname, '../dist/sw.js');
+  const original = readFileSync(file, 'utf8');
+  writeFileSync(file, original.replace(/kynepix-\$\{"([0-9a-f])/, (_, c: string) => `kynepix-\${"${c === '0' ? '1' : '0'}`));
+  try {
+    await page.evaluate(async () => void (await (await navigator.serviceWorker.getRegistration())!.update()));
+  } finally {
+    writeFileSync(file, original);
+  }
+  const bar = page.locator('#update-ready');
+  await expect(bar).toContainText('A new version of Kynepix is ready.', { timeout: 30_000 });
+  const reloaded = page.waitForEvent('load');
+  await bar.getByRole('button', { name: 'Use it now' }).click();
+  await reloaded;
+  await expect(page.getByRole('button', { name: 'New project' })).toBeVisible();
+  await expect(page.locator('#update-ready')).toHaveCount(0);
+  expect(await page.evaluate(async () => !(await navigator.serviceWorker.getRegistration())!.waiting)).toBe(true);
+});
+
 test('can be installed', async ({ page, context }) => {
   await page.goto('/');
   await offlineReady(page);

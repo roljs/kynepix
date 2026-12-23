@@ -231,6 +231,8 @@ export type Flight =
   /** In front of a photo that turns into the next one piece by piece. */
   | { kind: 'swap'; style: SwapStyle; /** Direction the change travels in. */ direction: [number, number]; /** Distance midway, as a multiple of the hold distance. */ pullBack: number; /** Degrees the camera swings to the side and up. */ orbit: [number, number]; roll: number; seed: number }
   /** In front of a photo that comes apart into particles, which drift and settle as the next one. */
+  /** Drawn by the template's own code (specs/template-runtime); the camera stays in front of the photos. */
+  | { kind: 'scene'; seed: number }
   | { kind: 'cloud'; /** As for a swap. */ pullBack: number; orbit: [number, number]; roll: number; /** The way the wind blows (unit vector). */ wind: Vec3; /** Which way round the vortex turns, and how its axis leans. */ turn: 1 | -1; axis: Vec3; seed: number };
 
 export interface Move {
@@ -276,6 +278,10 @@ export interface ScenePlan {
   flock?: Flock;
   /** Set when photos turn into each other as clouds of particles: what they are like and the forces on them. */
   cloud?: Omit<CloudLayout, 'kind' | 'orbit'>;
+  /** Set when the template's own code draws the moves: which scene, and what it is given. */
+  scene?: { name: string; params: Record<string, number | string | boolean> };
+  /** Sounds of the template, when they play and how loud (before the user's volume). */
+  sounds?: SoundEvent[];
   /** Solid parts of the scene: steps of a staircase. */
   boxes: Box[];
   /** The machine the photos hang from. */
@@ -299,3 +305,11 @@ export interface TimingWarning {
 }
 
 export type PlanResult = { ok: true; plan: ScenePlan } | { ok: false; warning: TimingWarning };
+
+export interface SoundEvent {
+  /** Seconds into the video. */
+  t: number;
+  /** The sound, as a file of the template's package. */
+  file: string;
+  gain: number;
+}

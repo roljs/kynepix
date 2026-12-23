@@ -1,11 +1,14 @@
 # Kynepix template format (version 1)
 
 A template describes a photo world and how a video travels through it. It is a
-single JSON file of **pure data**: it names behaviours from a fixed vocabulary
+JSON file of data: it names behaviours from a fixed vocabulary
 (`packed-plane`, `shuffled-tour`, `ripple`, …) that the app's engine-neutral
-core implements. It never contains code and never names objects from a specific
-rendering or physics engine, so the same template keeps working if the
-renderer changes.
+core implements, and never names objects from a specific rendering or physics
+engine. The one exception is the `scene` layout (version 1.5): a template in a
+`.kxt` package may bring JavaScript that draws its moves, in a sandbox. Packages,
+their code and the template API are described in the template kit,
+[`packages/template-sdk/kit/guide.md`](../packages/template-sdk/kit/guide.md),
+which the web app publishes at <https://kynepix.web.app/kit/>.
 
 Built-in templates live in `packages/templates/` and are listed in its
 `index.json`. Every template is validated against
@@ -131,13 +134,17 @@ Notes on the example:
 | | `nested` | `scale` (a parameter, or `"pixel"`: each photo starts as one pixel of the one around it), `direction` (`in`, `out`), `twist` |
 | | `flock` | `creature` (`birds`, `fish`), `depth`, `schemes` (lists of four colours: back, belly, markings, and wingtips or tail), `photoColors` (0 to 1: how much the photos' main colours replace them) |
 | | `stage` | `pieces`, `style` (`flip`, `swirl`, `burst`, `ribbon`, or choices), `orbit` |
+| | `scene` | `scene` (`namespace/name`, registered by the package's code), `params` (numbers, strings and booleans the code reads; settings change them) |
 | | `cloud` | `density` (share of the most particles the device can have), `lifetime` (seconds), `lifetimeVariance` (0 to 1: how much lifetimes differ), `grain` (size), `forces` (`turbulence`, `eddies`, `wind`, `vortex`, `gravity`: below 0 they rise, `mass`), `blur` (depth of field), `orbit` |
 | `choreography` | `shuffled-tour` | `order` (`shuffle`, `date-taken`, `date-modified`, `sequence`; the project's own order wins), `maxAdjacentFraction`, `holdFill`, `flight` (`pullBack`, `arcHeight`, `overshoot`, `roll`, and optionally `height`, `tilt`, `loops`) |
 | `motion` | | `palette`, `energyResponse`, `stiffness`, `damping`, `intensity` (multiplies every strength) |
+| `settings[]` | `choice`, `slider`, `switch`, `color` | `id`, `label`, `group` (shown together, folding), and `options` (choice), `min`, `max`, `step`, `ends` (slider), `default`, `path` |
+| `sounds[]` | | `file` (in the package's `assets/`), `on` (`video-start`, `move-start`, `move-end`, `hold-start`, `beat`), `offset`, `gain`, `every` |
 | `motion.palette[]` | `tilt`, `bend`, `ripple`, `warp`, `sway` (the machine of `mobile`), `fly` (flocks), `none` | `weight`, `strength`, `frequency` (ripple, warp) |
 
 New kinds arrive with new templates as minor format versions. Version 1.1 added
 shapes, depth, fragments, the `mobile`, `stairs` and `nested` layouts, `sway`
 and `none`, and settings. Version 1.2 added the `flock` and `stage` layouts, `fly`,
 and the `pixel` scale. Version 1.3 added `colors` to the `mobile` layout.
-Version 1.4 added the `cloud` layout.
+Version 1.4 added the `cloud` layout. Version 1.5 added the `scene` layout, the
+`switch` and `color` settings, setting groups, and `sounds`.

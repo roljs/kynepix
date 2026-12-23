@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { generatePlan } from '../../src/plan/planner';
 import type { ScenePlan, Vec3 } from '../../src/plan/types';
-import type { SettingValues } from '../../src/template/settings';
+import { settingExtremes, type SettingValues } from '../../src/template/settings';
 import type { Template } from '../../src/template/schema';
 import { validateTemplate } from '../../src/template/validate';
 import { photos } from './photos';
@@ -25,7 +25,7 @@ export function plan(t: Template, n: number, seed: number, settings?: SettingVal
 export const variations: Array<[string, Template, SettingValues]> = templates.flatMap((t) => [
   [`${t.id}`, t, {}] as [string, Template, SettingValues],
   ...(t.settings ?? []).flatMap((s) =>
-    (s.kind === 'choice' ? s.options.map((o) => o.value) : [s.min, s.max]).filter((v) => v !== s.default).map((v): [string, Template, SettingValues] => [`${t.id} ${s.id}=${v}`, t, { [s.id]: v }]),
+    settingExtremes(s).filter((v) => v !== s.default).map((v): [string, Template, SettingValues] => [`${t.id} ${s.id}=${v}`, t, { [s.id]: v }]),
   ),
 ]);
 

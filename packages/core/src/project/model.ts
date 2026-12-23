@@ -112,6 +112,12 @@ export const projectSchema = z.strictObject({
   photos: z.array(projectPhotoSchema).max(MAX_PHOTOS),
   templateId: z.string(),
   templateVersion: z.string().optional(),
+  /** SHA-256 of the template's package, for one imported from a file: tells versions with the same number apart. */
+  templateHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  /** Who made an imported template, and its name: to say which template a project needs when it is not on the device. */
+  templateFrom: z.strictObject({ name: z.string().max(60), author: z.string().max(100) }).optional(),
+  /** The template's own sounds: whether they play, and how loud. Absent: on without music, off with it. */
+  templateSounds: z.strictObject({ on: z.boolean(), volume: z.number().min(0).max(1) }).optional(),
   roll: z.strictObject({
     seed: z.number().refine(isSeed, 'must be a 32-bit unsigned integer'),
     moveSeeds: z.record(z.string(), z.number().refine(isSeed)),
@@ -122,7 +128,7 @@ export const projectSchema = z.strictObject({
   /** Order of the photos. Absent: the template's own (shuffled). */
   photoOrder: z.enum(PHOTO_ORDERS).optional(),
   /** The user's settings for each template they changed, by template id. */
-  templateSettings: z.record(z.string(), z.record(z.string(), z.union([z.string(), z.number()]))).optional(),
+  templateSettings: z.record(z.string(), z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))).optional(),
   aspect: z.enum(ASPECT_RATIOS),
   /** Video length in seconds when the music does not set it. */
   length: z.number().min(MIN_LENGTH).max(MAX_LENGTH).optional(),
