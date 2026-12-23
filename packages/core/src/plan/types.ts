@@ -1,6 +1,7 @@
 // The scene plan: a complete, engine-independent description of a video
 // (specs/scene-planning). Plain serialisable data; no engine types.
-import type { CreatureKind, MotionKind, QualityTierName, ShapeKind, SwapStyle } from '../template/schema';
+import type { MusicFade } from '../music/fade';
+import type { CloudLayout, CreatureKind, MotionKind, QualityTierName, ShapeKind, SwapStyle } from '../template/schema';
 
 export type Vec3 = [number, number, number];
 
@@ -32,6 +33,24 @@ export interface MusicTiming {
   energyRate: number;
   /** How strongly each beat stands out, 0..1. */
   accents?: number[];
+  /** Loudness of ranges of the sound from bass to treble over time, 0..1. */
+  levels?: SoundLevels;
+}
+
+export interface SoundLevels {
+  /** Values per second. */
+  rate: number;
+  ranges: number[][];
+}
+
+/** How a photo shown full screen reacts to the sound. mix: another way for every photo. */
+export const REACTION_STYLES = ['lean', 'pop', 'wave', 'dance', 'burst', 'levels', 'mix'] as const;
+export type ReactionStyle = (typeof REACTION_STYLES)[number];
+
+export interface Reaction {
+  style: ReactionStyle;
+  /** 0: none. 1: normal. 2: twice as strong. */
+  strength: number;
 }
 
 export type AspectRatio = '16:9' | '9:16' | '1:1';
@@ -42,11 +61,22 @@ export interface PlanInputs {
   /** Seed overrides for individual camera moves (re-roll one move), by move index. */
   moveSeeds?: Record<number, number>;
   aspect: AspectRatio;
-  /** Video length in seconds when there is no music (15 s to 10 min). Defaults to the template's suggestion. */
+  /** Video length in seconds when the music does not set it (15 s to 1 h). Defaults to the template's suggestion, or what the photos need. */
   length?: number;
-  /** Seconds each photo is held for at least. Replaces the template's own hold times. Not used with music, which sets the pace itself. */
+  /** Seconds each photo is held for at least. Replaces the template's own hold times. Not used when the music sets the pace. */
   holdSeconds?: number;
+  /** The soundtrack. It ends with the video, and starts again where the video is longer. */
   music?: MusicTiming;
+  /** Whether the music sets the pace and the video is as long as the song. Defaults to true. */
+  fitMusic?: boolean;
+  /** Whether photos react to the music while they are shown. Defaults to true. */
+  reacts?: boolean;
+  /** The soundtrack's fades: where it is quiet, the picture reacts less. */
+  musicFade?: MusicFade;
+  /** Defaults to the camera leaning in, at normal strength. */
+  reaction?: Reaction;
+  /** Pictures shown once, before and after all photos (specs/title-slides). Not counted as photos. */
+  slides?: { opening?: PhotoInfo; closing?: PhotoInfo };
   /** Order of the photos. Defaults to the template's. */
   order?: PhotoOrder;
   pinnedFirst?: string;
@@ -91,14 +121,20 @@ export interface PlacedPhoto {
   crop: { x: number; y: number; width: number; height: number };
 }
 
+export type VisitPlace = Pick<PlacedPhoto, 'center' | 'sheet' | 'lift'>;
+
 export interface Visit {
   photoId: string;
   /** Index into the plan's photos. */
   tile: number;
   /** Distance from which the camera sees the photo full screen. */
   distance: number;
+  /** Where the photo is at this visit, if that differs from the plan's place for it. */
+  place?: VisitPlace;
   holdStart: number;
   holdEnd: number;
+  /** A title or outro slide, not a photo. */
+  slide?: true;
 }
 
 export interface Box {
@@ -109,23 +145,39 @@ export interface Box {
   size: Vec3;
   /** Brightness, 0..1. */
   shade: number;
+  /** Default: a box. rod: a cylinder along up. ring and hoop: lie across right and up; their size is their radius, and a hoop is thinner. */
+  shape?: 'box' | 'rod' | 'ball' | 'ring' | 'hoop';
+  /** As #rrggbb. Default: cream. */
+  color?: string;
 }
 
-/** A cascade of arms: each arm holds a photo at one end and the next arm at the other. */
-export interface Mobile {
-  /** Where the first arm hangs from. */
-  top: Vec3;
-  arms: Array<{
-    /** Photo hanging from this arm: index into the plan's photos. */
-    tile: number;
-    /** The arm's middle, at rest. */
-    pivot: Vec3;
-    /** Signed distances along x from the pivot to the photo's end and to the other end. */
-    toPhoto: number;
-    toNext: number;
-    /** The last arm holds a second photo at its other end. */
-    otherTile?: number;
-  }>;
+/** A wheel of a machine: photos hang from cranks on its rim. */
+export interface MachineWheel {
+  /** Its centre, at rest. */
+  hub: Vec3;
+  radius: number;
+  /** Radius of the cranks. */
+  crank: number;
+  /** Radians for each unit of the machine's phase. The sign is its direction. */
+  speed: number;
+  /** Where it is turned to at phase 0. */
+  angle: number;
+  /** How far it rocks up and down. */
+  rock: number;
+  /** Photos around the rim: indices into the plan's photos. */
+  tiles: number[];
+}
+
+/** A tree of turning wheels that photos hang from. */
+export interface Machine {
+  wheels: MachineWheel[];
+  trunk: { top: number; bottom: number; z: number };
+  /** Depth at which a photo is held: in front of everything that moves. */
+  front: number;
+  /** Frame, spokes, accents and balls, as #rrggbb. */
+  colors: string[];
+  /** How far the machine has run at each visit. */
+  phases: number[];
 }
 
 /** Creatures that fit together like tiles, one photo in each. */
@@ -177,7 +229,11 @@ export type Flight =
       /** The inner photo starts as small as one pixel of the outer one: its size then, and the outer photo's size in pixels. */
       pixel?: { scale: number; columns: number; rows: number } }
   /** In front of a photo that turns into the next one piece by piece. */
-  | { kind: 'swap'; style: SwapStyle; /** Direction the change travels in. */ direction: [number, number]; /** Distance midway, as a multiple of the hold distance. */ pullBack: number; /** Degrees the camera swings to the side and up. */ orbit: [number, number]; roll: number; seed: number };
+  | { kind: 'swap'; style: SwapStyle; /** Direction the change travels in. */ direction: [number, number]; /** Distance midway, as a multiple of the hold distance. */ pullBack: number; /** Degrees the camera swings to the side and up. */ orbit: [number, number]; roll: number; seed: number }
+  /** In front of a photo that comes apart into particles, which drift and settle as the next one. */
+  /** Drawn by the template's own code (specs/template-runtime); the camera stays in front of the photos. */
+  | { kind: 'scene'; seed: number }
+  | { kind: 'cloud'; /** As for a swap. */ pullBack: number; orbit: [number, number]; roll: number; /** The way the wind blows (unit vector). */ wind: Vec3; /** Which way round the vortex turns, and how its axis leans. */ turn: 1 | -1; axis: Vec3; seed: number };
 
 export interface Move {
   index: number;
@@ -191,8 +247,6 @@ export interface Move {
   motion: MotionEvent;
   /** Whether this move starts on a music beat. */
   onBeat: boolean;
-  /** With music: the move surges with every beat it spans. */
-  surge?: { beats: number; amount: number };
 }
 
 export interface ScenePlan {
@@ -222,15 +276,21 @@ export interface ScenePlan {
   /** Set when photos turn into each other: the pieces of every photo. */
   pieces?: { columns: number; rows: number };
   flock?: Flock;
+  /** Set when photos turn into each other as clouds of particles: what they are like and the forces on them. */
+  cloud?: Omit<CloudLayout, 'kind' | 'orbit'>;
+  /** Set when the template's own code draws the moves: which scene, and what it is given. */
+  scene?: { name: string; params: Record<string, number | string | boolean> };
+  /** Sounds of the template, when they play and how loud (before the user's volume). */
+  sounds?: SoundEvent[];
   /** Solid parts of the scene: steps of a staircase. */
   boxes: Box[];
-  /** Mobiles the photos hang from. */
-  mobiles: Mobile[];
+  /** The machine the photos hang from. */
+  machine?: Machine;
   photos: PlacedPhoto[];
   visits: Visit[];
   moves: Move[];
-  /** pulses: every beat the camera answers to, as [seconds, strength 0..1]. */
-  music: { used: boolean; beatSynced: boolean; pulses?: Array<[number, number]> };
+  /** pulses: every beat photos react to, as [seconds, strength 0..1]. */
+  music: { used: boolean; beatSynced: boolean; pulses?: Array<[number, number]>; reaction?: Reaction; levels?: SoundLevels };
 }
 
 /** Why a plan could not be generated without the user's say-so. */
@@ -245,3 +305,11 @@ export interface TimingWarning {
 }
 
 export type PlanResult = { ok: true; plan: ScenePlan } | { ok: false; warning: TimingWarning };
+
+export interface SoundEvent {
+  /** Seconds into the video. */
+  t: number;
+  /** The sound, as a file of the template's package. */
+  file: string;
+  gain: number;
+}

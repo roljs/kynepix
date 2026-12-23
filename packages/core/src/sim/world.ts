@@ -1,7 +1,11 @@
 // The world state at any time: what the renderer draws (design Decision 2).
-import type { Box, ScenePlan } from '../plan/types';
+import { aspectValue } from '../plan/camera';
+import type { Box, Move, ScenePlan } from '../plan/types';
 import { mix, type Frame } from '../plan/shape';
 import { CameraTrack, phaseOf, smoothstep, type CameraPose } from './camera';
+import { cloudAt, type CloudState } from './cloud';
+import { heldReaction, levelAt, pulseAt, reactCamera, reactionStyles, type HeldReaction, type HeldStyle } from './reaction';
+import { sceneMove, sceneShare, type SceneMove } from './scene';
 import { heightAt, movesSurface, SurfaceSimulator, type SurfaceState } from './surface';
 import { TileSimulator, type TileState } from './tiles';
 
@@ -29,6 +33,23 @@ export interface WorldState {
   flat: Array<{ tile: number; amount: number }>;
   /** Solid parts of the scene. */
   boxes: Box[];
+  /** Set while a photo turns into the next as a cloud of particles. */
+  cloud?: CloudState;
+  /** With music: what the sound does to the photo in focus. */
+  reaction?: HeldReaction;
+  /** Set while the template's own code draws a move (specs/template-runtime). */
+  scene?: SceneState;
+}
+
+export interface SceneState {
+  move: SceneMove;
+  /** Seconds into the move. */
+  t: number;
+  /** How much of the frame is the template's picture; the rest is the photo at rest. */
+  share: number;
+  /** How loud the music is, 0 to 1, and how far through the beat (0 on a beat). */
+  level: number;
+  pulse: number;
 }
 
 /** Longest time, in seconds, in which everything around a photo fades out after arriving, and in again before leaving. */
@@ -54,30 +75,6 @@ export function focusAt(plan: ScenePlan, t: number): Focus {
   return focus(i, smoothstep(Math.min(1, Math.max(0, Math.min(since, left) / fade))));
 }
 
-/** How far the camera leans in on a strong beat, as a share of its distance: while a photo is held, and midway through a move. */
-const HOLD_PULSE = 0.018;
-const MOVE_PULSE = 0.09;
-/** How far it rolls on a strong beat midway through a move, in degrees. */
-const ROLL_PULSE = 1.6;
-/** A pulse swells and fades around its beat: seconds before it, and its time constant. */
-const PULSE_LEAD = 0.05;
-const PULSE_TIME = 0.07;
-
-/** How much the beats push at time t: 1 on a strong beat, 0 between beats. The sign of `side` changes with every beat. */
-export function pulseAt(plan: ScenePlan, t: number): { push: number; side: number } {
-  let push = 0;
-  let side = 0;
-  for (const [i, [beat, strength]] of (plan.music.pulses ?? []).entries()) {
-    const dt = t - beat + PULSE_LEAD;
-    if (dt <= 0) break;
-    if (dt > 1.2) continue;
-    const x = strength * (dt / PULSE_TIME) * Math.exp(1 - dt / PULSE_TIME);
-    push += x;
-    side += i % 2 ? x : -x;
-  }
-  return { push: Math.min(1, push), side: Math.max(-1, Math.min(1, side)) };
-}
-
 /** Share of a move in which a photo unbends before its hold, and bends again after it. */
 const FLATTEN = 0.4;
 
@@ -86,11 +83,14 @@ export class WorldSimulator {
   private readonly camera: CameraTrack;
   private readonly surface: SurfaceSimulator;
   private readonly tiles: TileSimulator;
+  /** How each visit's photo reacts to the sound. */
+  private readonly styles: Array<HeldStyle | undefined>;
 
   constructor(readonly plan: ScenePlan) {
     this.camera = new CameraTrack(plan);
     this.surface = new SurfaceSimulator(plan);
     this.tiles = new TileSimulator(plan);
+    this.styles = reactionStyles(plan);
   }
 
   stateAt(time: number): WorldState {
@@ -102,11 +102,13 @@ export class WorldSimulator {
     const { pose, light } = this.camera.stateAt(t, surfaceMoving ? (x, y) => heightAt(surface, x, y) : undefined);
     const focus = focusAt(plan, t);
     const u = move ? phaseOf(move, t) : 0;
+    const visit = this.visitAt(t);
+    // Only a photo shown full screen reacts: moves are as smooth as without music.
+    const reaction = move ? undefined : heldReaction(plan, this.styles[visit], focus.tile, focus.amount, t);
     let camera = pose;
-    if (plan.music.pulses) {
-      const { push, side } = pulseAt(plan, t);
-      const midway = Math.sin(Math.PI * u) ** 2;
-      camera = { ...pose, position: mix(pose.position, pose.target, push * (HOLD_PULSE + (MOVE_PULSE - HOLD_PULSE) * midway)), roll: pose.roll + ROLL_PULSE * side * midway };
+    if (reaction) {
+      const { lean, roll } = reactCamera(plan, reaction, t, aspectValue(plan.aspect));
+      camera = { ...pose, position: mix(pose.position, pose.target, lean), roll: pose.roll + roll };
     }
     let flat = [{ tile: focus.tile, amount: 1 }];
     if (move) {
@@ -119,6 +121,22 @@ export class WorldSimulator {
     const open = new Map<number, number>();
     for (const f of flat) open.set(f.tile, Math.max(open.get(f.tile) ?? 0, f.amount));
     const { tiles, boxes } = this.tiles.stateAt(t, open);
-    return { t, camera, light, surface, surfaceMoving, focus, tiles, flat, boxes };
+    const cloud = cloudAt(plan, move, t);
+    const scene = move && sceneAt(plan, move, t, u);
+    return { t, camera, light, surface, surfaceMoving, focus, tiles, flat, boxes, ...(cloud ? { cloud } : {}), ...(reaction ? { reaction } : {}), ...(scene ? { scene } : {}) };
   }
+
+  /** The latest visit that has begun. */
+  private visitAt(t: number): number {
+    const { visits } = this.plan;
+    let i = 0;
+    while (i < visits.length - 1 && visits[i + 1]!.holdStart <= t + 1e-9) i++;
+    return i;
+  }
+}
+
+function sceneAt(plan: ScenePlan, move: Move, t: number, u: number): SceneState | undefined {
+  const info = sceneMove(plan, move);
+  if (!info) return undefined;
+  return { move: info, t: t - move.start, share: sceneShare(u), level: levelAt(plan, t, 0), pulse: pulseAt(plan, t).push };
 }

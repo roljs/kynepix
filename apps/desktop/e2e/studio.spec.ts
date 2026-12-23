@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { generatePlan, parseProject, planInputsFor, validateTemplate, type Project } from '@kynepix/core';
 import { readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { withDate } from '../test/fixtures/exif';
+import { withDate } from '../../../packages/studio/test/fixtures/exif';
 import { appDir, launch, makeEnv, newProjectWithPhotos, photoFolder, TWELVE, type Env } from './helpers';
 
 let env: Env;
@@ -150,8 +150,8 @@ test('every template plays its preview', async () => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'New project' }).click();
   const templates = page.getByRole('list', { name: 'Templates' }).locator('.template-card');
-  await expect(templates).toHaveCount(8);
-  for (let i = 0; i < 8; i++) {
+  await expect(templates).toHaveCount(9);
+  for (let i = 0; i < 9; i++) {
     await templates.nth(i).click();
     await expect(page.getByTestId('time')).toHaveText(/^0:00 \/ (0:[1-5]\d|1:\d\d)$/);
     await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();

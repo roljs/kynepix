@@ -1,4 +1,4 @@
-import type { Box, Mobile, PlacedPhoto, ScenePlan } from '../types';
+import type { Box, Machine, PlacedPhoto, ScenePlan } from '../types';
 
 /** What a layout decides: the world, and where every photo sits in it. */
 export interface Layout {
@@ -8,7 +8,7 @@ export interface Layout {
   /** Whether two photos are neighbours. */
   adjacent?: (a: string, b: string) => boolean;
   boxes?: Box[];
-  mobiles?: Mobile[];
+  machine?: Machine;
   flock?: ScenePlan['flock'];
   pieces?: ScenePlan['pieces'];
 }

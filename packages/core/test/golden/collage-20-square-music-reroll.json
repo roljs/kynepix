@@ -732,7 +732,6 @@
   }
  ],
  "boxes": [],
- "mobiles": [],
  "visits": [
   {
    "photoId": "p015",
@@ -745,64 +744,64 @@
    "photoId": "p017",
    "tile": 12,
    "distance": 4.79428,
-   "holdStart": 6.5,
-   "holdEnd": 10.5
+   "holdStart": 6,
+   "holdEnd": 10
   },
   {
    "photoId": "p006",
    "tile": 8,
    "distance": 4.566903,
-   "holdStart": 12.5,
-   "holdEnd": 16.5
+   "holdStart": 11.5,
+   "holdEnd": 15.5
   },
   {
    "photoId": "p013",
    "tile": 4,
    "distance": 7.236482,
-   "holdStart": 18.5,
-   "holdEnd": 23
+   "holdStart": 17,
+   "holdEnd": 21.5
   },
   {
    "photoId": "p016",
    "tile": 16,
    "distance": 6.596637,
-   "holdStart": 25,
-   "holdEnd": 29
+   "holdStart": 23,
+   "holdEnd": 27
   },
   {
    "photoId": "p005",
    "tile": 19,
    "distance": 3.710608,
-   "holdStart": 30.5,
-   "holdEnd": 32.5
+   "holdStart": 28.5,
+   "holdEnd": 31.5
   },
   {
    "photoId": "p002",
    "tile": 0,
    "distance": 5.746618,
-   "holdStart": 34,
-   "holdEnd": 36
+   "holdStart": 33,
+   "holdEnd": 35
   },
   {
    "photoId": "p019",
    "tile": 13,
    "distance": 7.191419,
-   "holdStart": 37.5,
-   "holdEnd": 39.5
+   "holdStart": 37,
+   "holdEnd": 39
   },
   {
    "photoId": "p014",
    "tile": 11,
    "distance": 4.79428,
-   "holdStart": 41,
-   "holdEnd": 42.5
+   "holdStart": 40.5,
+   "holdEnd": 42
   },
   {
    "photoId": "p008",
    "tile": 6,
    "distance": 4.566903,
-   "holdStart": 44,
-   "holdEnd": 46
+   "holdStart": 43.5,
+   "holdEnd": 45.5
   },
   {
    "photoId": "p018",
@@ -843,56 +842,49 @@
    "photoId": "p011",
    "tile": 15,
    "distance": 3.710608,
-   "holdStart": 64.5,
-   "holdEnd": 66.5
+   "holdStart": 65,
+   "holdEnd": 67
   },
   {
    "photoId": "p010",
    "tile": 2,
    "distance": 10.216209,
-   "holdStart": 68,
-   "holdEnd": 70
+   "holdStart": 68.5,
+   "holdEnd": 70.5
   },
   {
    "photoId": "p020",
    "tile": 18,
    "distance": 3.710608,
-   "holdStart": 71.5,
-   "holdEnd": 73.5
+   "holdStart": 72.5,
+   "holdEnd": 74.5
   },
   {
    "photoId": "p003",
    "tile": 14,
    "distance": 6.392373,
-   "holdStart": 75,
-   "holdEnd": 77
+   "holdStart": 76,
+   "holdEnd": 78
   },
   {
    "photoId": "p001",
    "tile": 5,
    "distance": 7.236482,
-   "holdStart": 78.5,
-   "holdEnd": 80.5
+   "holdStart": 79.5,
+   "holdEnd": 81.5
   },
   {
    "photoId": "p006",
    "tile": 8,
    "distance": 4.566903,
-   "holdStart": 82,
-   "holdEnd": 83.5
+   "holdStart": 83.5,
+   "holdEnd": 85
   },
   {
    "photoId": "p020",
    "tile": 18,
    "distance": 3.710608,
-   "holdStart": 85,
-   "holdEnd": 87
-  },
-  {
-   "photoId": "p009",
-   "tile": 17,
-   "distance": 4.947478,
-   "holdStart": 88.5,
+   "holdStart": 86.5,
    "holdEnd": 90
   }
  ],
@@ -902,7 +894,7 @@
    "fromPhotoId": "p015",
    "toPhotoId": "p017",
    "start": 4.5,
-   "end": 6.5,
+   "end": 6,
    "overshoot": 0.069645,
    "flight": {
     "kind": "sheet",
@@ -913,7 +905,7 @@
    },
    "motion": {
     "kind": "ripple",
-    "strength": 0.465648,
+    "strength": 0.701896,
     "frequency": 4,
     "direction": [
      -0.13603,
@@ -925,18 +917,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 4,
-    "amount": 0.33
-   }
+   "onBeat": true
   },
   {
    "index": 1,
    "fromPhotoId": "p017",
    "toPhotoId": "p006",
-   "start": 10.5,
-   "end": 12.5,
+   "start": 10,
+   "end": 11.5,
    "overshoot": 0.091623,
    "flight": {
     "kind": "sheet",
@@ -947,7 +935,7 @@
    },
    "motion": {
     "kind": "warp",
-    "strength": 0.302427,
+    "strength": 0.455865,
     "frequency": 1.154185,
     "direction": [
      0.492368,
@@ -959,18 +947,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 4,
-    "amount": 0.33
-   }
+   "onBeat": true
   },
   {
    "index": 2,
    "fromPhotoId": "p006",
    "toPhotoId": "p013",
-   "start": 16.5,
-   "end": 18.5,
+   "start": 15.5,
+   "end": 17,
    "overshoot": 0.054035,
    "flight": {
     "kind": "sheet",
@@ -981,7 +965,7 @@
    },
    "motion": {
     "kind": "ripple",
-    "strength": 0.345105,
+    "strength": 0.520195,
     "frequency": 3,
     "direction": [
      0.464977,
@@ -993,18 +977,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 4,
-    "amount": 0.33
-   }
+   "onBeat": true
   },
   {
    "index": 3,
    "fromPhotoId": "p013",
    "toPhotoId": "p016",
-   "start": 23,
-   "end": 25,
+   "start": 21.5,
+   "end": 23,
    "overshoot": 0.038955,
    "flight": {
     "kind": "sheet",
@@ -1015,7 +995,7 @@
    },
    "motion": {
     "kind": "ripple",
-    "strength": 0.2617,
+    "strength": 0.394475,
     "frequency": 1.5,
     "direction": [
      -0.264287,
@@ -1027,18 +1007,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 4,
-    "amount": 0.33
-   }
+   "onBeat": true
   },
   {
    "index": 4,
    "fromPhotoId": "p016",
    "toPhotoId": "p005",
-   "start": 29,
-   "end": 30.5,
+   "start": 27,
+   "end": 28.5,
    "overshoot": 0.117843,
    "flight": {
     "kind": "sheet",
@@ -1049,7 +1025,7 @@
    },
    "motion": {
     "kind": "warp",
-    "strength": 0.607772,
+    "strength": 0.916127,
     "frequency": 1.569919,
     "direction": [
      1,
@@ -1061,18 +1037,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.33
-   }
+   "onBeat": true
   },
   {
    "index": 5,
    "fromPhotoId": "p005",
    "toPhotoId": "p002",
-   "start": 32.5,
-   "end": 34,
+   "start": 31.5,
+   "end": 33,
    "overshoot": 0.041709,
    "flight": {
     "kind": "sheet",
@@ -1083,7 +1055,7 @@
    },
    "motion": {
     "kind": "bend",
-    "strength": 0.592555,
+    "strength": 0.409002,
     "frequency": 3,
     "direction": [
      -0.683342,
@@ -1095,18 +1067,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 6,
    "fromPhotoId": "p002",
    "toPhotoId": "p019",
-   "start": 36,
-   "end": 37.5,
+   "start": 35,
+   "end": 37,
    "overshoot": 0.074187,
    "flight": {
     "kind": "sheet",
@@ -1117,7 +1085,7 @@
    },
    "motion": {
     "kind": "bend",
-    "strength": 0.666588,
+    "strength": 0.460103,
     "frequency": 3,
     "direction": [
      0.550712,
@@ -1129,18 +1097,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 7,
    "fromPhotoId": "p019",
    "toPhotoId": "p014",
-   "start": 39.5,
-   "end": 41,
+   "start": 39,
+   "end": 40.5,
    "overshoot": 0.115604,
    "flight": {
     "kind": "sheet",
@@ -1151,7 +1115,7 @@
    },
    "motion": {
     "kind": "tilt",
-    "strength": 0.484919,
+    "strength": 0.334708,
     "frequency": 3,
     "direction": [
      -1,
@@ -1163,18 +1127,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 8,
    "fromPhotoId": "p014",
    "toPhotoId": "p008",
-   "start": 42.5,
-   "end": 44,
+   "start": 42,
+   "end": 43.5,
    "overshoot": 0.093997,
    "flight": {
     "kind": "sheet",
@@ -1185,7 +1145,7 @@
    },
    "motion": {
     "kind": "bend",
-    "strength": 0.562907,
+    "strength": 0.388538,
     "frequency": 3,
     "direction": [
      -0.015736,
@@ -1197,17 +1157,13 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 9,
    "fromPhotoId": "p008",
    "toPhotoId": "p018",
-   "start": 46,
+   "start": 45.5,
    "end": 47.5,
    "overshoot": 0.054757,
    "flight": {
@@ -1219,7 +1175,7 @@
    },
    "motion": {
     "kind": "tilt",
-    "strength": 0.992922,
+    "strength": 0.685351,
     "frequency": 3,
     "direction": [
      1,
@@ -1231,11 +1187,7 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 10,
@@ -1253,7 +1205,7 @@
    },
    "motion": {
     "kind": "bend",
-    "strength": 0.519456,
+    "strength": 0.358547,
     "frequency": 3,
     "direction": [
      -1,
@@ -1265,11 +1217,7 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 11,
@@ -1287,7 +1235,7 @@
    },
    "motion": {
     "kind": "warp",
-    "strength": 0.481672,
+    "strength": 0.332467,
     "frequency": 1.924974,
     "direction": [
      -0.255031,
@@ -1299,11 +1247,7 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 12,
@@ -1321,7 +1265,7 @@
    },
    "motion": {
     "kind": "ripple",
-    "strength": 0.639005,
+    "strength": 0.441064,
     "frequency": 3,
     "direction": [
      0.912016,
@@ -1333,11 +1277,7 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 13,
@@ -1355,7 +1295,7 @@
    },
    "motion": {
     "kind": "warp",
-    "strength": 0.64489,
+    "strength": 0.445126,
     "frequency": 2.097072,
     "direction": [
      -0.140773,
@@ -1367,18 +1307,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 14,
    "fromPhotoId": "p009",
    "toPhotoId": "p011",
    "start": 63,
-   "end": 64.5,
+   "end": 65,
    "overshoot": 0.119381,
    "flight": {
     "kind": "sheet",
@@ -1389,7 +1325,7 @@
    },
    "motion": {
     "kind": "warp",
-    "strength": 0.619743,
+    "strength": 0.427769,
     "frequency": 2.324914,
     "direction": [
      -1,
@@ -1401,18 +1337,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 15,
    "fromPhotoId": "p011",
    "toPhotoId": "p010",
-   "start": 66.5,
-   "end": 68,
+   "start": 67,
+   "end": 68.5,
    "overshoot": 0.084546,
    "flight": {
     "kind": "sheet",
@@ -1423,7 +1355,7 @@
    },
    "motion": {
     "kind": "warp",
-    "strength": 1.010125,
+    "strength": 0.697225,
     "frequency": 1.337707,
     "direction": [
      0.611017,
@@ -1435,18 +1367,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 16,
    "fromPhotoId": "p010",
    "toPhotoId": "p020",
-   "start": 70,
-   "end": 71.5,
+   "start": 70.5,
+   "end": 72.5,
    "overshoot": 0.039139,
    "flight": {
     "kind": "sheet",
@@ -1457,7 +1385,7 @@
    },
    "motion": {
     "kind": "tilt",
-    "strength": 0.975555,
+    "strength": 0.673363,
     "frequency": 3,
     "direction": [
      0.001308,
@@ -1469,18 +1397,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 17,
    "fromPhotoId": "p020",
    "toPhotoId": "p003",
-   "start": 73.5,
-   "end": 75,
+   "start": 74.5,
+   "end": 76,
    "overshoot": 0.090765,
    "flight": {
     "kind": "sheet",
@@ -1491,7 +1415,7 @@
    },
    "motion": {
     "kind": "warp",
-    "strength": 0.57553,
+    "strength": 0.397252,
     "frequency": 2.402859,
     "direction": [
      0.394992,
@@ -1503,18 +1427,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 18,
    "fromPhotoId": "p003",
    "toPhotoId": "p001",
-   "start": 77,
-   "end": 78.5,
+   "start": 78,
+   "end": 79.5,
    "overshoot": 0.065302,
    "flight": {
     "kind": "sheet",
@@ -1525,7 +1445,7 @@
    },
    "motion": {
     "kind": "ripple",
-    "strength": 0.983414,
+    "strength": 0.678787,
     "frequency": 3,
     "direction": [
      -0.04371,
@@ -1537,18 +1457,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 19,
    "fromPhotoId": "p001",
    "toPhotoId": "p006",
-   "start": 80.5,
-   "end": 82,
+   "start": 81.5,
+   "end": 83.5,
    "overshoot": 0.061486,
    "flight": {
     "kind": "sheet",
@@ -1559,7 +1475,7 @@
    },
    "motion": {
     "kind": "bend",
-    "strength": 0.716974,
+    "strength": 0.494881,
     "frequency": 3,
     "direction": [
      -0.898868,
@@ -1571,18 +1487,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 20,
    "fromPhotoId": "p006",
    "toPhotoId": "p020",
-   "start": 83.5,
-   "end": 85,
+   "start": 85,
+   "end": 86.5,
    "overshoot": 0.072274,
    "flight": {
     "kind": "sheet",
@@ -1593,7 +1505,7 @@
    },
    "motion": {
     "kind": "bend",
-    "strength": 0.652038,
+    "strength": 0.45006,
     "frequency": 3,
     "direction": [
      0.676071,
@@ -1605,50 +1517,16 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
-  },
-  {
-   "index": 21,
-   "fromPhotoId": "p020",
-   "toPhotoId": "p009",
-   "start": 87,
-   "end": 88.5,
-   "overshoot": 0.113044,
-   "flight": {
-    "kind": "sheet",
-    "height": 12.767444,
-    "roll": -2.899648,
-    "tilt": 0,
-    "longWay": false
-   },
-   "motion": {
-    "kind": "warp",
-    "strength": 1.173529,
-    "frequency": 2.395593,
-    "direction": [
-     -1,
-     0
-    ],
-    "origin": [
-     0.908413,
-     5.3268
-    ],
-    "polarity": 1
-   },
-   "onBeat": true,
-   "surge": {
-    "beats": 3,
-    "amount": 0.61
-   }
+   "onBeat": true
   }
  ],
  "music": {
   "used": true,
   "beatSynced": true,
+  "reaction": {
+   "style": "lean",
+   "strength": 1
+  },
   "pulses": [
    [
     0,

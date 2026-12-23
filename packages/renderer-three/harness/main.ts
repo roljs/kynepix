@@ -1,6 +1,6 @@
 // Rendering test harness. Builds a real Collage Plane plan with synthetic,
 // numbered photos and exposes hooks on `window.harness` for Playwright.
-import { centreCrop, generatePlan, validateTemplate, WorldSimulator, type AspectRatio, type ScenePlan, type SettingValues } from '@kynepix/core';
+import { centreCrop, generatePlan, validateTemplate, WorldSimulator, type AspectRatio, type Reaction, type ScenePlan, type SettingValues } from '@kynepix/core';
 import assemblyPoint from '@kynepix/templates/assembly-point.json';
 import collagePlane from '@kynepix/templates/collage-plane.json';
 import endlessStairs from '@kynepix/templates/endless-stairs.json';
@@ -8,11 +8,12 @@ import flock from '@kynepix/templates/flock.json';
 import infiniteZoom from '@kynepix/templates/infinite-zoom.json';
 import kineticMosaic from '@kynepix/templates/kinetic-mosaic.json';
 import mobile from '@kynepix/templates/mobile.json';
+import pointCloud from '@kynepix/templates/point-cloud.json';
 import shapeshifter from '@kynepix/templates/shapeshifter.json';
 import { ALL_FORMATS, AudioBufferSink, BufferSource, BufferTarget, CanvasSink, VideoSampleSink, Input } from 'mediabunny';
-import { exportVideo, GraphicsUnavailableError, heldPhotoSide, KynepixRenderer, PreviewPlayer, RENDERER_INFO, type PhotoImage } from '../src/index';
+import { exportVideo, GraphicsUnavailableError, heldPhotoSide, KynepixRenderer, PreviewPlayer, provideTemplateCode, RENDERER_INFO, TEMPLATE_LIMITS, type PhotoImage } from '../src/index';
 
-const TEMPLATES = { 'collage-plane': collagePlane, 'kinetic-mosaic': kineticMosaic, 'assembly-point': assemblyPoint, mobile, 'endless-stairs': endlessStairs, 'infinite-zoom': infiniteZoom, flock, shapeshifter };
+const TEMPLATES = { 'collage-plane': collagePlane, 'kinetic-mosaic': kineticMosaic, 'assembly-point': assemblyPoint, mobile, 'endless-stairs': endlessStairs, 'infinite-zoom': infiniteZoom, flock, shapeshifter, 'point-cloud': pointCloud };
 
 const SHAPES: Array<[number, number]> = [
   [600, 400],
@@ -72,9 +73,21 @@ interface InitOptions {
   length?: number;
   template?: keyof typeof TEMPLATES;
   settings?: SettingValues;
+  quality?: 'high' | 'medium' | 'low';
+  /** Real pictures, by address, used in turn instead of numbered cards. */
+  pictures?: string[];
+  /** With music: how photos react to it. */
+  reaction?: Reaction;
   /** Plain grey photos instead of numbered cards. */
   blank?: boolean;
+  /** A template from a package, with its code: used instead of `template`. */
+  pkg?: { template: unknown; code?: string; files?: Record<string, number[]> };
+  /** Milliseconds a template's code may take for a frame. */
+  frameLimitMs?: number;
 }
+
+/** Failures of a template's code, as the renderer reported them. */
+const failures: string[] = [];
 
 /** A 16-bit mono WAV click track at 120 BPM. */
 function clickWav(seconds: number): Blob {
@@ -123,11 +136,16 @@ async function init(opts: InitOptions = {}) {
     Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true });
     HTMLCanvasElement.prototype.getContext = () => null;
   }
-  const v = validateTemplate(TEMPLATES[opts.template ?? 'collage-plane']);
+  const v = validateTemplate(opts.pkg?.template ?? TEMPLATES[opts.template ?? 'collage-plane']);
+  failures.length = 0;
+  TEMPLATE_LIMITS.frame = opts.frameLimitMs ?? 8000;
+  if (v.ok && v.template.layout.kind === 'scene') provideTemplateCode(v.template.layout.scene.split('/')[0]!, opts.pkg?.code, Object.fromEntries(Object.entries(opts.pkg?.files ?? {}).map(([p, b]) => [p, Uint8Array.from(b)])));
   if (!v.ok) throw new Error('invalid template');
   const n = opts.photos ?? 12;
+  const pictures = opts.pictures && (await Promise.all(opts.pictures.map(async (url) => createImageBitmap(await (await fetch(url)).blob()))));
+  const shapes = pictures?.map((b) => [b.width, b.height] as const) ?? SHAPES;
   const photos = Array.from({ length: n }, (_, i) => {
-    const [w, h] = SHAPES[i % SHAPES.length]!;
+    const [w, h] = shapes[i % shapes.length]!;
     return { id: `p${i + 1}`, width: w, height: h };
   });
   let music;
@@ -141,26 +159,37 @@ async function init(opts: InitOptions = {}) {
       audio!.onerror = rej;
     });
     const beats = Array.from({ length: Math.floor(opts.musicSeconds * 2) }, (_, i) => i * 0.5);
-    music = { duration: audio.duration, beats, beatReliable: true, energy: [], energyRate: 10 };
+    const ranges = Array.from({ length: 6 }, (_, r) => Array.from({ length: Math.ceil(opts.musicSeconds! * 12.5) }, (_, i) => 0.5 + 0.5 * Math.sin(i * (0.5 + r * 0.37))));
+    music = { duration: audio.duration, beats, beatReliable: true, energy: [], energyRate: 10, levels: { rate: 12.5, ranges } };
   }
-  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: opts.length ?? 60, music }, opts.settings);
+  const r = generatePlan(v.template, { photos, seed: opts.seed ?? 7, aspect: opts.aspect ?? '16:9', length: opts.length ?? 60, music, reaction: opts.reaction, quality: opts.quality }, opts.settings);
   if (!r.ok) throw new Error('timing warning');
   plan = r.plan;
   sim = new WorldSimulator(plan);
   try {
     renderer?.dispose();
-    renderer = await KynepixRenderer.create({ canvas, width, height, forceWebGL: opts.forceWebGL });
+    renderer = await KynepixRenderer.create({ canvas, width, height, forceWebGL: opts.forceWebGL, onTemplateFailure: (e) => failures.push(e.message) });
   } catch (err) {
     if (err instanceof GraphicsUnavailableError) return { ok: false as const, error: err.message };
     throw err;
   }
   images = new Map<string, PhotoImage>(photos.map((p, i) => [p.id, opts.blank ? greyCard(p.width, p.height) : card(i, p.width, p.height)]));
+  if (pictures) images = new Map(photos.map((p, i) => [p.id, pictures[i % pictures.length]!]));
   renderer.setPlan(plan, images);
   player?.dispose();
   const frames: number[] = [];
   player = new PreviewPlayer(renderer, sim, { audio, onFrame: (t) => frames.push(t) });
   (window.harness as { frames?: number[] }).frames = frames;
   return { ok: true as const, backend: renderer.backend, plan };
+}
+
+/** Changes the settings of a template's code as the studio does: a new plan for the same renderer, and a new player. */
+function changeParams(params: Record<string, number | string | boolean>) {
+  plan = { ...plan!, scene: { ...plan!.scene!, params } };
+  sim = new WorldSimulator(plan);
+  player!.dispose();
+  renderer!.setPlan(plan, images);
+  player = new PreviewPlayer(renderer!, sim);
 }
 
 const preview = {
@@ -558,8 +587,10 @@ declare global {
       exportClip: typeof exportClip;
       cropCheck: typeof cropCheck;
       fidelity: typeof fidelity;
+      failures: () => string[];
+      changeParams: typeof changeParams;
     };
   }
 }
 
-window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, pixels, heldCoverage, plan: () => plan, preview, exportClip, cropCheck, fidelity };
+window.harness = { ready: true, info: RENDERER_INFO, init, renderAt, coverage, pixels, heldCoverage, plan: () => plan, preview, exportClip, cropCheck, fidelity, failures: () => [...failures], changeParams };

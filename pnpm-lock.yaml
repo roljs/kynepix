@@ -38,21 +38,12 @@ importers:
       '@kynepix/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@kynepix/renderer-three':
+      '@kynepix/studio':
         specifier: workspace:*
-        version: link:../../packages/renderer-three
-      '@kynepix/templates':
-        specifier: workspace:*
-        version: link:../../packages/templates
+        version: link:../../packages/studio
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8
-      '@types/react':
-        specifier: ^19.3.4
-        version: 19.3.4
-      '@types/react-dom':
-        specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0))
@@ -65,18 +56,6 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
-      libheif-js:
-        specifier: ^1.23.7
-        version: 1.23.7
-      mediabunny:
-        specifier: ^1.66.8
-        version: 1.66.8
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.3.1
-        version: 19.3.1(react@19.3.1)
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)
@@ -84,8 +63,29 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@22.20.8)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0))
 
+  apps/web:
+    devDependencies:
+      '@kynepix/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@kynepix/studio':
+        specifier: workspace:*
+        version: link:../../packages/studio
+      '@kynepix/template-sdk':
+        specifier: workspace:*
+        version: link:../../packages/template-sdk
+      '@vitejs/plugin-react':
+        specifier: ^6.3.1
+        version: 6.3.1(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)
+
   packages/core:
     dependencies:
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -130,6 +130,83 @@ importers:
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+
+  packages/studio:
+    dependencies:
+      '@fontsource/bebas-neue':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/caveat':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/cinzel':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/courier-prime':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/fredoka':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/inter':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource/pacifico':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/playfair-display':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@kynepix/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kynepix/renderer-three':
+        specifier: workspace:*
+        version: link:../renderer-three
+      '@kynepix/templates':
+        specifier: workspace:*
+        version: link:../templates
+      libheif-js:
+        specifier: ^1.23.7
+        version: 1.23.7
+      mediabunny:
+        specifier: ^1.66.8
+        version: 1.66.8
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+
+  packages/template-sdk:
+    dependencies:
+      '@kynepix/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
@@ -411,6 +488,30 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@fontsource/bebas-neue@5.3.1':
+    resolution: {integrity: sha512-HGNIidfZwrosUnhuajVMR76AsXsvCXqIAs4/dHcNri/kWXmKBKu08304SgqAIx3FVhLAimwpioSsBgNQGEFC8w==}
+
+  '@fontsource/caveat@5.3.1':
+    resolution: {integrity: sha512-iLWolDy4/kxYfQBOOfiTDNqTCKuGon5sU29GDXPyYJbR3FZABOpjQf+FTnEFhv7yCIY6klQZ1ex6oBi3umnSsQ==}
+
+  '@fontsource/cinzel@5.3.1':
+    resolution: {integrity: sha512-ufbWVewK5gDCQ2PFu4JX2jQ6IQxXyyLfcLBTHew8DXnF20/sXwewVK/mE1awA4/c03zKSJk5L/YxwEwcBRXmzg==}
+
+  '@fontsource/courier-prime@5.3.1':
+    resolution: {integrity: sha512-IsBDcWOzJV5BeOjIN/kv0/DMTLWgRNidVXoR6lceeKNnUzQxQQ3vPgituqXqCAjts3iicyE9KT/hWBV6+JwdAw==}
+
+  '@fontsource/fredoka@5.3.1':
+    resolution: {integrity: sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g==}
+
+  '@fontsource/inter@5.3.2':
+    resolution: {integrity: sha512-I+pXQo1WKffhFiryhbijhnUhoTYAy5WXaAXrRWe7VzMFEKUyQEnSrbNB3IogsYpw1rD0RUNm5SzrV5CCuBMQ7w==}
+
+  '@fontsource/pacifico@5.3.1':
+    resolution: {integrity: sha512-t6Eh849ji8bdklgZONk3s2ycykL5cBwzFInPBtAgoEOBZDwzRxj44xw93nP8FfORqc5k3GNIJe/8N1rMNVKPuQ==}
+
+  '@fontsource/playfair-display@5.3.1':
+    resolution: {integrity: sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2401,6 +2502,22 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
+  '@fontsource/bebas-neue@5.3.1': {}
+
+  '@fontsource/caveat@5.3.1': {}
+
+  '@fontsource/cinzel@5.3.1': {}
+
+  '@fontsource/courier-prime@5.3.1': {}
+
+  '@fontsource/fredoka@5.3.1': {}
+
+  '@fontsource/inter@5.3.2': {}
+
+  '@fontsource/pacifico@5.3.1': {}
+
+  '@fontsource/playfair-display@5.3.1': {}
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -2720,6 +2837,11 @@ snapshots:
     dependencies:
       '@rolldown/pluginutils': 1.1.2
       vite: 8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)
+
+  '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))':
+    dependencies:
+      '@rolldown/pluginutils': 1.1.2
+      vite: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)
 
   '@vitest/expect@4.1.12':
     dependencies:

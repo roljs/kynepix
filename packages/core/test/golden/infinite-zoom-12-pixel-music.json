@@ -552,45 +552,9 @@
     "width": 1,
     "height": 1
    }
-  },
-  {
-   "photoId": "p011",
-   "center": [
-    0,
-    0,
-    0
-   ],
-   "right": [
-    1,
-    0,
-    0
-   ],
-   "up": [
-    0,
-    1,
-    0
-   ],
-   "sheet": [
-    0,
-    0
-   ],
-   "lift": 0,
-   "bend": [
-    0,
-    0
-   ],
-   "width": 2.236068,
-   "height": 2.236068,
-   "crop": {
-    "x": 0,
-    "y": 0,
-    "width": 1,
-    "height": 1
-   }
   }
  ],
  "boxes": [],
- "mobiles": [],
  "visits": [
   {
    "photoId": "p001",
@@ -610,97 +574,90 @@
    "photoId": "p012",
    "tile": 2,
    "distance": 3.546978,
-   "holdStart": 16.5,
-   "holdEnd": 20.5
+   "holdStart": 16,
+   "holdEnd": 20
   },
   {
    "photoId": "p010",
    "tile": 3,
    "distance": 2.30383,
-   "holdStart": 24.5,
-   "holdEnd": 29
+   "holdStart": 23.5,
+   "holdEnd": 27.5
   },
   {
    "photoId": "p007",
    "tile": 4,
    "distance": 2.508092,
-   "holdStart": 32.5,
-   "holdEnd": 34.5
+   "holdStart": 31,
+   "holdEnd": 33
   },
   {
    "photoId": "p004",
    "tile": 5,
    "distance": 2.30383,
-   "holdStart": 37.5,
-   "holdEnd": 39.5
+   "holdStart": 37,
+   "holdEnd": 39
   },
   {
    "photoId": "p006",
    "tile": 6,
    "distance": 3.546978,
-   "holdStart": 42.5,
-   "holdEnd": 44.5
+   "holdStart": 43,
+   "holdEnd": 45
   },
   {
    "photoId": "p005",
    "tile": 7,
    "distance": 3.071773,
-   "holdStart": 47.5,
-   "holdEnd": 49.5
+   "holdStart": 48.5,
+   "holdEnd": 50.5
   },
   {
    "photoId": "p011",
    "tile": 8,
    "distance": 3.071773,
-   "holdStart": 52.5,
-   "holdEnd": 54.5
+   "holdStart": 54.5,
+   "holdEnd": 56.5
   },
   {
    "photoId": "p003",
    "tile": 9,
    "distance": 2.660234,
-   "holdStart": 57.5,
-   "holdEnd": 59.5
+   "holdStart": 60.5,
+   "holdEnd": 62.5
   },
   {
    "photoId": "p008",
    "tile": 10,
    "distance": 3.762138,
-   "holdStart": 62.5,
-   "holdEnd": 64
+   "holdStart": 65.5,
+   "holdEnd": 67
   },
   {
    "photoId": "p009",
    "tile": 11,
    "distance": 2.660234,
-   "holdStart": 67,
-   "holdEnd": 69
+   "holdStart": 70.5,
+   "holdEnd": 72.5
   },
   {
    "photoId": "p010",
    "tile": 12,
    "distance": 2.30383,
-   "holdStart": 72,
-   "holdEnd": 73.5
+   "holdStart": 76,
+   "holdEnd": 77.5
   },
   {
    "photoId": "p008",
    "tile": 13,
    "distance": 3.762138,
-   "holdStart": 76.5,
-   "holdEnd": 78.5
+   "holdStart": 80.5,
+   "holdEnd": 82.5
   },
   {
    "photoId": "p004",
    "tile": 14,
    "distance": 2.30383,
-   "holdStart": 81.5,
-   "holdEnd": 83.5
-  },
-  {
-   "photoId": "p011",
-   "tile": 15,
-   "distance": 3.071773,
    "holdStart": 86.5,
    "holdEnd": 90
   }
@@ -742,18 +699,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 8,
-    "amount": 0.33
-   }
+   "onBeat": true
   },
   {
    "index": 1,
    "fromPhotoId": "p002",
    "toPhotoId": "p012",
    "start": 12.5,
-   "end": 16.5,
+   "end": 16,
    "overshoot": 0.072735,
    "flight": {
     "kind": "dive",
@@ -784,18 +737,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 8,
-    "amount": 0.33
-   }
+   "onBeat": true
   },
   {
    "index": 2,
    "fromPhotoId": "p012",
    "toPhotoId": "p010",
-   "start": 20.5,
-   "end": 24.5,
+   "start": 20,
+   "end": 23.5,
    "overshoot": 0.098992,
    "flight": {
     "kind": "dive",
@@ -826,18 +775,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 8,
-    "amount": 0.33
-   }
+   "onBeat": true
   },
   {
    "index": 3,
    "fromPhotoId": "p010",
    "toPhotoId": "p007",
-   "start": 29,
-   "end": 32.5,
+   "start": 27.5,
+   "end": 31,
    "overshoot": 0.080177,
    "flight": {
     "kind": "dive",
@@ -868,18 +813,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 7,
-    "amount": 0.33
-   }
+   "onBeat": true
   },
   {
    "index": 4,
    "fromPhotoId": "p007",
    "toPhotoId": "p004",
-   "start": 34.5,
-   "end": 37.5,
+   "start": 33,
+   "end": 37,
    "overshoot": 0.071419,
    "flight": {
     "kind": "dive",
@@ -910,18 +851,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 5,
    "fromPhotoId": "p004",
    "toPhotoId": "p006",
-   "start": 39.5,
-   "end": 42.5,
+   "start": 39,
+   "end": 43,
    "overshoot": 0.048884,
    "flight": {
     "kind": "dive",
@@ -952,18 +889,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 6,
    "fromPhotoId": "p006",
    "toPhotoId": "p005",
-   "start": 44.5,
-   "end": 47.5,
+   "start": 45,
+   "end": 48.5,
    "overshoot": 0.043492,
    "flight": {
     "kind": "dive",
@@ -994,18 +927,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 7,
    "fromPhotoId": "p005",
    "toPhotoId": "p011",
-   "start": 49.5,
-   "end": 52.5,
+   "start": 50.5,
+   "end": 54.5,
    "overshoot": 0.039165,
    "flight": {
     "kind": "dive",
@@ -1036,18 +965,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 8,
    "fromPhotoId": "p011",
    "toPhotoId": "p003",
-   "start": 54.5,
-   "end": 57.5,
+   "start": 56.5,
+   "end": 60.5,
    "overshoot": 0.058677,
    "flight": {
     "kind": "dive",
@@ -1078,18 +1003,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 9,
    "fromPhotoId": "p003",
    "toPhotoId": "p008",
-   "start": 59.5,
-   "end": 62.5,
+   "start": 62.5,
+   "end": 65.5,
    "overshoot": 0.045692,
    "flight": {
     "kind": "dive",
@@ -1120,18 +1041,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 10,
    "fromPhotoId": "p008",
    "toPhotoId": "p009",
-   "start": 64,
-   "end": 67,
+   "start": 67,
+   "end": 70.5,
    "overshoot": 0.108027,
    "flight": {
     "kind": "dive",
@@ -1162,18 +1079,14 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 11,
    "fromPhotoId": "p009",
    "toPhotoId": "p010",
-   "start": 69,
-   "end": 72,
+   "start": 72.5,
+   "end": 76,
    "overshoot": 0.113404,
    "flight": {
     "kind": "dive",
@@ -1204,18 +1117,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 12,
    "fromPhotoId": "p010",
    "toPhotoId": "p008",
-   "start": 73.5,
-   "end": 76.5,
+   "start": 77.5,
+   "end": 80.5,
    "overshoot": 0.109986,
    "flight": {
     "kind": "dive",
@@ -1246,18 +1155,14 @@
     ],
     "polarity": -1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   },
   {
    "index": 13,
    "fromPhotoId": "p008",
    "toPhotoId": "p004",
-   "start": 78.5,
-   "end": 81.5,
+   "start": 82.5,
+   "end": 86.5,
    "overshoot": 0.079134,
    "flight": {
     "kind": "dive",
@@ -1288,58 +1193,16 @@
     ],
     "polarity": 1
    },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
-  },
-  {
-   "index": 14,
-   "fromPhotoId": "p004",
-   "toPhotoId": "p011",
-   "start": 83.5,
-   "end": 86.5,
-   "overshoot": 0.073028,
-   "flight": {
-    "kind": "dive",
-    "direction": "in",
-    "scale": 0.008333,
-    "center": [
-     0.604437,
-     -0.395582
-    ],
-    "twist": 1.055327,
-    "pixel": {
-     "scale": 0.000347,
-     "columns": 3840,
-     "rows": 2160
-    }
-   },
-   "motion": {
-    "kind": "none",
-    "strength": 0,
-    "frequency": 3,
-    "direction": [
-     0,
-     0
-    ],
-    "origin": [
-     -0.356433,
-     0.493623
-    ],
-    "polarity": -1
-   },
-   "onBeat": true,
-   "surge": {
-    "beats": 6,
-    "amount": 0.61
-   }
+   "onBeat": true
   }
  ],
  "music": {
   "used": true,
   "beatSynced": true,
+  "reaction": {
+   "style": "lean",
+   "strength": 1
+  },
   "pulses": [
    [
     0,

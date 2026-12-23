@@ -72,3 +72,10 @@ Every frame of a transition SHALL show photos. No frame SHALL be black or nearly
 #### Scenario: Step through the transitions
 - **WHEN** a video is stepped through frame by frame
 - **THEN** photos are visible in every frame of every transition
+
+### Requirement: Frames do not depend on when they are drawn
+A frame SHALL look the same however quickly it is drawn after the one before. In particular, shadows SHALL be those of the frame itself.
+
+#### Scenario: Fast export
+- **WHEN** an export draws several frames within one refresh of the screen
+- **THEN** every frame has its own shadows

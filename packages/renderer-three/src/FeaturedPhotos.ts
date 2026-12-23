@@ -1,5 +1,5 @@
 // Sharp featured photos (specs/video-export: Photo detail and colour in the
-// export). The collage uses photos at a capped working size so 100 of them fit
+// export). The collage uses photos at a capped working size so all of them fit
 // on the GPU. While a photo is featured, from the start of the flight towards
 // it until the end of the flight away from it, it is drawn from an image made
 // for it: the original, scaled to exactly the size it has on screen.
@@ -39,6 +39,7 @@ export class FeaturedPhotos {
   private readonly windows: FeaturedWindow[];
   /** Sharp images being decoded or in use, by photo. */
   private readonly loads = new Map<string, Promise<Closable | undefined>>();
+  private readonly improving = new Map<string, Promise<Closable | undefined>>();
   private disposed = false;
   private readonly shown = new Set<string>();
 
@@ -49,6 +50,8 @@ export class FeaturedPhotos {
     private readonly working: ReadonlyMap<string, PhotoImage>,
     /** Makes a photo's sharp image; undefined when the working image cannot be improved. */
     private readonly load: (photoId: string) => Promise<Closable | undefined>,
+    /** For the preview, which does not wait: an even sharper image that takes longer to make, and what to do once it is in place. */
+    private readonly later?: { load: (photoId: string) => Promise<Closable | undefined>; onReady: () => void },
   ) {
     this.windows = featuredWindows(plan);
   }
@@ -63,9 +66,29 @@ export class FeaturedPhotos {
     return p;
   }
 
+  /** Puts the sharper image in place once it is made, if the photo is still shown. */
+  private improve(photoId: string) {
+    if (!this.later) return;
+    // Not for photos that are only passed by as the timeline is dragged.
+    const wanted = async () => {
+      await new Promise((r) => setTimeout(r, 120));
+      return this.improving.has(photoId) ? this.later!.load(photoId) : undefined;
+    };
+    const load = this.improving.get(photoId) ?? wanted().catch(() => undefined);
+    this.improving.set(photoId, load);
+    if (!this.shown.has(photoId)) return;
+    void load.then((image) => {
+      if (!image || this.disposed || this.improving.get(photoId) !== load || !this.shown.has(photoId)) return;
+      this.renderer.setPhotoImage(photoId, image);
+      this.later!.onReady();
+    });
+  }
+
   private release(photoId: string) {
     void this.loads.get(photoId)?.then((image) => image?.close?.());
     this.loads.delete(photoId);
+    void this.improving.get(photoId)?.then((image) => image?.close?.());
+    this.improving.delete(photoId);
   }
 
   /** Makes the renderer ready to draw time `t`. */
@@ -88,8 +111,22 @@ export class FeaturedPhotos {
       if (this.loads.get(id) !== load) continue; // released meanwhile by a jump to another time
       if (image) this.renderer.setPhotoImage(id, image);
       this.shown.add(id);
+      this.improve(id);
     }
-    if (next) void this.request(next);
+    if (next) {
+      void this.request(next);
+      if (!this.improving.has(next)) this.improve(next);
+    }
+  }
+
+  /** Makes the sharp images again: the picture has another size now. */
+  renew() {
+    for (const id of this.shown) {
+      const image = this.working.get(id);
+      if (image) this.renderer.setPhotoImage(id, image);
+    }
+    this.shown.clear();
+    for (const id of [...this.loads.keys()]) this.release(id);
   }
 
   dispose() {

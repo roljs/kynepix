@@ -14,9 +14,9 @@ jobs:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -24,7 +24,7 @@ jobs:
       - run: pnpm --filter @kynepix/export-spike build
       # Hosted runners have no GPU, so WebGL uses the software renderer.
       - run: pnpm --filter @kynepix/export-spike exec electron . --software-gl --out=spike-out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: export-spike-${{ matrix.os }}

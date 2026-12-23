@@ -60,20 +60,17 @@ export function moveEasing(overshoot: number): (u: number) => number {
   };
 }
 
-/** Where the surge is within a beat: the push comes just after it. */
-const SURGE_LAG = 0.6;
-
-/** How far a move has got at time t, 0..1. With music it surges with every beat. */
+/** How far a move has got at time t, 0..1. */
 export function phaseOf(move: Move, t: number): number {
-  const u = Math.min(1, Math.max(0, (t - move.start) / (move.end - move.start)));
-  if (!move.surge) return u;
-  const w = 2 * Math.PI * move.surge.beats;
-  return u + (move.surge.amount / w) * (Math.sin(w * u - SURGE_LAG) + Math.sin(SURGE_LAG));
+  return Math.min(1, Math.max(0, (t - move.start) / (move.end - move.start)));
 }
 
 /** smoothstep between two edges. */
 const ramp = (a: number, b: number, x: number) => smoothstep(Math.min(1, Math.max(0, (x - a) / (b - a))));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** A visit's photo, where it is at that visit. */
+const placed = (plan: ScenePlan, visit: Visit): PlacedPhoto => (visit.place ? { ...plan.photos[visit.tile]!, ...visit.place } : plan.photos[visit.tile]!);
 
 /** Height of the moving surface at a sheet position. */
 export type SurfaceHeight = (s: number, t: number) => number;
@@ -127,7 +124,7 @@ export class CameraTrack {
 
   /** In a hold: straight in front of the photo. */
   private hold(visit: Visit): CameraState {
-    const tile = this.plan.photos[visit.tile]!;
+    const tile = placed(this.plan, visit);
     const normal = cross(tile.right, tile.up);
     return {
       pose: { position: add(tile.center, normal, visit.distance), target: [...tile.center], up: [...tile.up], roll: 0, verticalFovDeg: VERTICAL_FOV_DEG },
@@ -149,7 +146,8 @@ export class CameraTrack {
     const move = moves[i]!;
     const u = phaseOf(move, t);
     const { flight } = move;
-    if (flight.kind === 'swap') return this.before(move, flight, u);
+    if (flight.kind === 'scene') return this.hold(visits[move.index + (u < 0.5 ? 0 : 1)]!);
+    if (flight.kind === 'swap' || flight.kind === 'cloud') return this.before(move, flight, u);
     if (flight.kind === 'sheet') return this.overSheet(move, flight, u, surface);
     if (flight.kind === 'loop') return this.around(move, flight, u);
     return this.dive(move, flight, u);
@@ -159,8 +157,8 @@ export class CameraTrack {
     const { shape, maxLift, width, height } = this.plan.world;
     const va = this.plan.visits[move.index]!;
     const vb = this.plan.visits[move.index + 1]!;
-    const a = this.plan.photos[va.tile]!;
-    const b = this.plan.photos[vb.tile]!;
+    const a = placed(this.plan, va);
+    const b = placed(this.plan, vb);
     const e = this.eases[move.index]!(u);
     const k = smoothstep(u);
     const ds = alongSheet(shape, a.sheet[0], b.sheet[0], flight.longWay);
@@ -261,7 +259,7 @@ export class CameraTrack {
   }
 
   /** In front of a photo turning into the next: back a little, swinging to the side, and in again. */
-  private before(move: Move, flight: Extract<Flight, { kind: 'swap' }>, u: number): CameraState {
+  private before(move: Move, flight: Pick<Extract<Flight, { kind: 'swap' }>, 'pullBack' | 'orbit' | 'roll'>, u: number): CameraState {
     const a = this.plan.visits[move.index]!.distance;
     const b = this.plan.visits[move.index + 1]!.distance;
     const k = smoothstep(u);

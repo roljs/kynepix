@@ -1,0 +1,13 @@
+{
+  "format": "kxt/1",
+  "id": "paper-cuts",
+  "name": "Paper Cuts",
+  "version": "1.0.0",
+  "description": "Each photo comes apart in a few large pieces that flip over into the next, while the camera leans gently to one side.",
+  "author": {
+    "name": "Kynepix"
+  },
+  "license": "MIT",
+  "api": "1.0",
+  "code": false
+}

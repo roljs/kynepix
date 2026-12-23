@@ -44,17 +44,17 @@ test('with 4 photos video generation is unavailable and says why', async () => {
 });
 
 // Scenario: Too many photos
-test('with 95 photos only 5 of 10 more are added, and the limit is explained', async () => {
-  test.setTimeout(180_000);
-  const many = photoFolder(path.join(env.files, 'many'), 105);
+test('with 195 photos only 5 of 10 more are added, and the limit is explained', async () => {
+  test.setTimeout(360_000);
+  const many = photoFolder(path.join(env.files, 'many'), 205);
   const { app, page } = await launch(env);
-  await newProjectWithPhotos(page, env, many.slice(0, 95));
-  await expect(page.getByTestId('photo-count')).toHaveText('95 photos', { timeout: 120_000 });
-  answer(env, 'photos', many.slice(95));
+  await newProjectWithPhotos(page, env, many.slice(0, 195));
+  await expect(page.getByTestId('photo-count')).toHaveText('195 photos', { timeout: 240_000 });
+  answer(env, 'photos', many.slice(195));
   await page.getByRole('button', { name: 'Add photos…' }).click();
-  await expect(report(page)).toContainText('Added 5 photos.', { timeout: 60_000 }); // the first video of 95 photos is still being drawn
-  await expect(report(page)).toContainText('5 photos were not added: the limit is 100 photos per project.');
-  await expect(page.getByTestId('photo-count')).toHaveText('100 photos');
+  await expect(report(page)).toContainText('Added 5 photos.', { timeout: 60_000 }); // the first video of 195 photos is still being drawn
+  await expect(report(page)).toContainText('5 photos were not added: the limit is 200 photos per project.');
+  await expect(page.getByTestId('photo-count')).toHaveText('200 photos');
   await expect(page.getByRole('button', { name: 'Add photos…' })).toBeDisabled();
   await app.close();
 });

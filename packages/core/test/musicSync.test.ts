@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { analyzeMusic } from '../src/music/analyze';
 import { paramMax, paramMin } from '../src/plan/params';
 import { generatePlan } from '../src/plan/planner';
-import { phaseOf } from '../src/sim/camera';
 import { WorldSimulator } from '../src/sim/world';
 import { validateTemplate } from '../src/template/validate';
 import { ambientPad, clickTrack, RATE } from './fixtures/audio';
@@ -47,22 +46,23 @@ describe('music sync', () => {
   it('ends moves on a beat too, and picks the beats that stand out', () => {
     const beats = Array.from({ length: 240 }, (_, i) => i / 2);
     const music = { duration: 120, beats, accents: beats.map((_, i) => (i % 4 ? 0.2 : 1)), beatReliable: true, energy: new Array(1200).fill(0.6) as number[], energyRate: 10 };
-    const r = generatePlan(template, { photos: photos(20), seed: 2, aspect: '16:9', music });
-    if (!r.ok) throw new Error('no plan');
-    for (const m of r.plan.moves) {
-      expect(m.surge?.beats).toBeCloseTo((m.end - m.start) * 2, 3);
-      expect((m.end * 2) % 1).toBeCloseTo(0, 3);
+    let [accented, all] = [0, 0];
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = generatePlan(template, { photos: photos(20), seed, aspect: '16:9', music });
+      if (!r.ok) throw new Error('no plan');
+      for (const m of r.plan.moves) expect((m.end * 2) % 1).toBeCloseTo(0, 3);
+      accented += r.plan.moves.filter((m) => Math.abs((m.start / 2) % 1) < 1e-4).length;
+      all += r.plan.moves.length;
     }
-    const accented = r.plan.moves.filter((m) => Math.abs((m.start / 2) % 1) < 1e-4).length;
-    expect(accented / r.plan.moves.length).toBeGreaterThan(0.6);
+    // One beat in four stands out: by chance it would be 0.25.
+    expect(accented / all).toBeGreaterThan(0.45);
   });
 
   // Scenario: Camera answers to the beat
-  it('leans in on every beat, only ever towards the photo, and never runs backwards', () => {
+  it('leans in on every beat while a photo is held, only ever towards it', () => {
     const beats = Array.from({ length: 120 }, (_, i) => i / 2);
     const music = { duration: 60, beats, accents: beats.map(() => 1), beatReliable: true, energy: new Array(600).fill(0.9) as number[], energyRate: 10 };
-    const inputs = { photos: photos(8), seed: 2, aspect: '16:9' as const, music };
-    const r = generatePlan(template, inputs);
+    const r = generatePlan(template, { photos: photos(8), seed: 2, aspect: '16:9', music });
     if (!r.ok) throw new Error('no plan');
     const sim = new WorldSimulator(r.plan);
     const away = (t: number) => {
@@ -70,58 +70,38 @@ describe('music sync', () => {
       return Math.hypot(...position.map((x, i) => x - target[i]!));
     };
     for (const v of r.plan.visits) {
-      const beat = beats.find((b) => b > v.holdStart + 0.1 && b < v.holdEnd - 0.1);
-      if (beat === undefined) continue;
-      expect(away(beat + 0.02)).toBeLessThan(v.distance * 0.995);
+      const beat = beats.find((b) => b > v.holdStart + 0.35 && b < v.holdEnd - 0.4);
+      if (beat !== undefined) expect(away(beat + 0.035)).toBeLessThan(v.distance * 0.97);
       for (let t = v.holdStart; t < v.holdEnd; t += 0.02) {
         expect(away(t)).toBeLessThanOrEqual(v.distance * 1.00001);
-        expect(away(t)).toBeGreaterThan(v.distance * 0.975);
+        expect(away(t)).toBeGreaterThan(v.distance * 0.94);
       }
     }
-    for (const m of r.plan.moves) {
-      expect(phaseOf(m, m.start)).toBeCloseTo(0, 5);
-      expect(phaseOf(m, m.end)).toBeCloseTo(1, 5);
-      for (let t = m.start; t < m.end; t += 0.01) expect(phaseOf(m, t + 0.01)).toBeGreaterThanOrEqual(phaseOf(m, t));
-    }
   });
 
-  // Scenario: Quiet and loud passages
-  it('makes world motion stronger in loud passages, within the template bounds', () => {
-    const music = analyzeMusic(clickTrack(120, 120, { gain: (t) => (t < 50 ? 0.06 : 0.9) }).samples, RATE);
-    const r = generatePlan(template, { photos: photos(30), seed: 8, aspect: '16:9', music });
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    const quiet = r.plan.moves.filter((m) => m.end < 48).map((m) => m.motion.strength);
-    const loud = r.plan.moves.filter((m) => m.start > 55).map((m) => m.motion.strength);
-    const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-    expect(quiet.length).toBeGreaterThan(3);
-    expect(loud.length).toBeGreaterThan(3);
-    expect(mean(loud)).toBeGreaterThan(mean(quiet) * 1.5);
-    const strengths = template.motion.palette.map((p) => p.strength);
-    const lowest = Math.min(...strengths.map(paramMin)) * template.motion.energyResponse.min;
-    const highest = Math.max(...strengths.map((s) => (typeof s === 'number' ? s : 'max' in s ? s.max : Math.max(...s.choices)))) * template.motion.energyResponse.max;
-    for (const m of r.plan.moves) {
-      expect(m.motion.strength).toBeGreaterThanOrEqual(lowest - 1e-6);
-      expect(m.motion.strength).toBeLessThanOrEqual(highest + 1e-6);
-    }
-  });
-
-  it('makes camera moves faster in loud passages, within the template bounds', () => {
+  // Scenario: Loudness of a transition
+  it('keeps moves equally strong and long in quiet and loud passages', () => {
     const music = analyzeMusic(clickTrack(120, 120, { gain: (t) => (t < 50 ? 0.06 : 0.9) }).samples, RATE);
     const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-    for (const seed of [1, 2, 8]) {
+    const { min, max } = template.motion.energyResponse;
+    const all = { quiet: [] as number[], loud: [] as number[] };
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const r = generatePlan(template, { photos: photos(20), seed, aspect: '16:9', music });
-      expect(r.ok).toBe(true);
-      if (!r.ok) return;
-      const length = (m: { start: number; end: number }) => m.end - m.start;
-      const quiet = r.plan.moves.filter((m) => m.end < 45).map(length);
-      const loud = r.plan.moves.filter((m) => m.start > 58).map(length);
-      expect(mean(loud)).toBeLessThan(mean(quiet) * 0.85);
+      if (!r.ok) throw new Error('no plan');
       for (const m of r.plan.moves) {
-        expect(length(m)).toBeGreaterThanOrEqual(paramMin(template.timing.move) - 1e-5);
-        expect(length(m)).toBeLessThanOrEqual(paramMax(template.timing.move) + 1e-5);
+        const length = m.end - m.start;
+        if (m.end < 45) all.quiet.push(length);
+        if (m.start > 58) all.loud.push(length);
+        expect(length).toBeGreaterThanOrEqual(paramMin(template.timing.move) - 1e-5);
+        expect(length).toBeLessThanOrEqual(paramMax(template.timing.move) + 1e-5);
+        const spec = template.motion.palette.filter((p) => p.kind === m.motion.kind);
+        const k = ((min + max) / 2) * (template.motion.intensity ?? 1);
+        expect(m.motion.strength).toBeGreaterThanOrEqual(Math.min(...spec.map((p) => paramMin(p.strength))) * k - 1e-5);
+        expect(m.motion.strength).toBeLessThanOrEqual(Math.max(...spec.map((p) => paramMax(p.strength))) * k + 1e-5);
       }
     }
+    expect(mean(all.loud) / mean(all.quiet)).toBeGreaterThan(0.85);
+    expect(mean(all.loud) / mean(all.quiet)).toBeLessThan(1.15);
   });
 
   // Scenario: Ambient track
@@ -132,7 +112,7 @@ describe('music sync', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.plan.duration).toBeCloseTo(45, 3);
-    expect(r.plan.music).toEqual({ used: true, beatSynced: false });
+    expect(r.plan.music).toMatchObject({ used: true, beatSynced: false });
     expect(r.plan.moves.every((m) => !m.onBeat)).toBe(true);
   });
 });

@@ -28,8 +28,8 @@ const rect = (p: ScenePlan['photos'][number]) => ({
 });
 
 describe('Collage Plane template file', () => {
-  // Task 6.3: passes validation and planning for 5, 37 and 100 photos
-  it.each([5, 37, 100])('plans %i photos', (n) => {
+  // Task 6.3: passes validation and planning for 5, 37 and 200 photos
+  it.each([5, 37, 200])('plans %i photos', (n) => {
     expect(plan(n).photos).toHaveLength(n);
   });
 });

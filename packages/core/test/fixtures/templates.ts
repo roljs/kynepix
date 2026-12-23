@@ -8,7 +8,7 @@ export function validTemplate(): Template {
     version: '1.0.0',
     name: 'Test Plane',
     description: 'A template used by the unit tests.',
-    photoCount: { min: 5, max: 100 },
+    photoCount: { min: 5, max: 200 },
     layout: { kind: 'packed-plane', margin: 0.04, maxCrop: 0.25, rowHeightJitter: { min: 0, max: 0.3 } },
     choreography: {
       kind: 'shuffled-tour',

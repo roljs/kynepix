@@ -4,9 +4,22 @@
 //
 // Graphics: Three.js WebGPURenderer uses WebGPU where the device offers it and
 // falls back to WebGL2 on its own (spec: Graphics capability fallback).
-import { bendPoint, creatureMesh, creaturePoint, heightAt, mainColors, parseColor, piecesOf, tintScheme, type Box, type Flock, type Piece, type PlacedPhoto, type PieceState, type Rgb, type ScenePlan, type TileState, type Vec3, type WorldState } from '@kynepix/core';
+import { bendPoint, creatureMesh, creaturePoint, heightAt, mainColors, parseColor, piecesOf, tintScheme, type Box, type Flock, type Piece, type PlacedPhoto, type PieceState, type Rgb, type ScenePlan, type TileState, type SceneState, type Vec3, type WorldState } from '@kynepix/core';
 import { abs, attribute, float, length, mix, sin, smoothstep, texture as textureNode, uniform, uv } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { HeldEffect, isDrawn } from './HeldEffect';
+import { ParticleCloud, type CloudPhoto } from './ParticleCloud';
+import { SceneOverlay } from './sandbox/SceneOverlay';
+import { SceneSandbox, TemplateFailure } from './sandbox/SceneSandbox';
+
+/** Code and files of the templates that draw their own moves, by the name before the slash in their scenes (specs/template-runtime). */
+const templateCode = new Map<string, { code: string; assets: Readonly<Record<string, Uint8Array>> }>();
+
+/** Makes a template's code, and its assets, available to the renderers made from now on. */
+export function provideTemplateCode(namespace: string, code: string | undefined, files: Readonly<Record<string, Uint8Array>> = {}) {
+  if (code === undefined) templateCode.delete(namespace);
+  else templateCode.set(namespace, { code, assets: Object.fromEntries(Object.entries(files).filter(([path]) => path.startsWith('assets/'))) });
+}
 
 export type GraphicsBackend = 'webgpu' | 'webgl2';
 
@@ -31,6 +44,8 @@ export interface RendererOptions {
   /** Multiplies the plan's surface resolution (preview may use less than export). */
   meshScale?: number;
   antialias?: boolean;
+  /** Called once when a template's own code fails; the video goes on with the photos at rest. */
+  onTemplateFailure?: (error: TemplateFailure) => void;
 }
 
 interface Tile {
@@ -193,30 +208,57 @@ const SUN_SHARE = 0.45;
 const SUN_INTENSITY = (SUN_SHARE * Math.PI) / SUN_DIRECTION.z;
 const AMBIENT_INTENSITY = (1 - SUN_SHARE) * Math.PI;
 
+/** One start of a template's code. A frame begun with one must never use, or be blamed on, the one after it. */
+interface SandboxSession {
+  key: string;
+  ready: Promise<SceneSandbox | undefined>;
+  stop: AbortController;
+  /** The move it was last told of. */
+  move?: number;
+}
+
 export class KynepixRenderer {
   readonly backend: GraphicsBackend;
   private readonly renderer: THREE.WebGPURenderer;
+  /** Drawn by the processor, for want of a graphics card. */
+  private readonly software: boolean;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 500);
   private readonly sun: THREE.DirectionalLight;
   private tiles: Tile[] = [];
   /** Textures of the images given to setPlan, kept while a later plan uses the same images. */
   private textures = new Map<PhotoImage, THREE.Texture>();
-  private boxes?: THREE.InstancedMesh;
+  private readonly parts = new Map<PartShape, { mesh: THREE.InstancedMesh; used: number }>();
+  /** The parts as they were last placed. */
+  private partsShown?: Box[];
+  private readonly partColors = new Map<string, THREE.Color>();
   private readonly boxColor = new THREE.Color(BOX_COLOR);
   private shadowReach = SHADOW_REACH;
   private plan?: ScenePlan;
   private meshScale: number;
   private frameHeight = 1;
+  /** What the sound does to the photo shown full screen. */
+  private readonly effect = new HeldEffect(WHITE);
+  /** A photo on its way to the next as particles. */
+  private readonly cloud = new ParticleCloud(WHITE, SUN_DIRECTION);
+  /** The latest image of each photo, for templates whose code draws the moves. */
+  private readonly images = new Map<string, PhotoImage>();
+  private sandbox?: SandboxSession;
+  private sceneFailure?: TemplateFailure;
+  private readonly onTemplateFailure?: (error: TemplateFailure) => void;
+  /** The template's picture over the app's own: a quad covering the frame. */
+  private readonly overlay = new SceneOverlay();
 
   private constructor(renderer: THREE.WebGPURenderer, options: RendererOptions) {
     this.renderer = renderer;
     this.backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
+    this.software = isSoftware(renderer);
     this.meshScale = options.meshScale ?? 1;
+    this.onTemplateFailure = options.onTemplateFailure;
     this.scene.background = new THREE.Color(BACKGROUND);
     this.scene.add(new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY));
     this.sun = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
-    this.scene.add(this.sun, this.sun.target);
+    this.scene.add(this.sun, this.sun.target, this.effect.mesh, this.cloud.group);
     this.setSize(options.width, options.height);
   }
 
@@ -257,6 +299,13 @@ export class KynepixRenderer {
       this.textures.delete(image);
     }
     this.plan = plan;
+    // Code that stopped is started again for the new plan, even with the same settings.
+    if (this.sceneFailure) this.closeSandbox();
+    this.sceneFailure = undefined;
+    if (this.sandbox) this.sandbox.move = undefined;
+    this.images.clear();
+    for (const [id, image] of images) this.images.set(id, image);
+    this.cloud.setPlan(plan, this.software ? SOFTWARE_SHARE : 1, drawsFloats(this.renderer));
     this.camera.fov = plan.camera.verticalFovDeg;
     this.camera.updateProjectionMatrix();
     this.renderer.shadowMap.enabled = plan.surface.shadows;
@@ -304,6 +353,7 @@ export class KynepixRenderer {
 
   /** Replaces one photo's image, for example with a sharper one while it is featured; or puts back the one given to setPlan. */
   setPhotoImage(photoId: string, image: PhotoImage) {
+    this.images.set(photoId, image);
     for (const tile of this.tiles) if (tile.photoId === photoId) this.applyTexture(tile, this.textures.get(image) ?? this.makeTexture(image));
   }
 
@@ -421,6 +471,7 @@ export class KynepixRenderer {
       tile.mesh.matrixWorldNeedsUpdate = true;
     });
     this.poseBoxes(state.boxes, 1 - focus.amount);
+    this.poseEffect(state);
 
     const c = state.camera;
     const { right, up, normal } = state.light;
@@ -441,53 +492,192 @@ export class KynepixRenderer {
     this.camera.up.set(...c.up);
     this.camera.lookAt(...c.target);
     this.camera.rotateZ((c.roll * Math.PI) / 180);
+    this.poseCloud(state);
   }
 
-  /** Draws the solid parts of the scene: a staircase's steps, a mobile's arms. */
+  /** Moves the particles on to this frame, and draws what they need. */
+  private poseCloud({ cloud }: WorldState) {
+    if (!cloud) return this.cloud.hide();
+    const side = (index: number): CloudPhoto => {
+      const { photo, look } = this.tiles[index]!;
+      return { photo, map: look.map.value as THREE.Texture, tint: look.hasImage ? 0xffffff : NO_IMAGE_COLOR };
+    };
+    this.camera.updateMatrixWorld();
+    this.cloud.show(this.renderer, cloud, side(cloud.from), side(cloud.to), this.camera, this.frameHeight);
+  }
+
+  /** Lets the sound change the held photo. */
+  private poseEffect({ reaction, focus, tiles }: WorldState) {
+    const tile = this.tiles[focus.tile];
+    if (!reaction || !isDrawn(reaction.style) || !tile?.look.hasImage) return this.effect.hide();
+    const map = tile.look.map.value as THREE.Texture;
+    this.effect.show(reaction, tile.photo, map, reaction.style === 'levels' ? mainColorsOf(map.image as PhotoImage) : [], focus.amount);
+    const at = tiles[focus.tile]!;
+    setMatrix(this.effect.mesh.matrix, at.center, at.right, at.up, [at.scale * tile.photo.width, at.scale * tile.photo.height, 1]);
+    this.effect.mesh.matrixWorldNeedsUpdate = true;
+  }
+
+  /** Draws the solid parts of the scene: a staircase's steps, a machine's wheels. One set of copies for each kind of part. */
   private poseBoxes(boxes: Box[], shown: number) {
-    if (!this.boxes || this.boxes.count !== boxes.length) {
-      this.clearBoxes();
-      if (!boxes.length) return;
-      const material = new THREE.MeshLambertMaterial({ color: BOX_COLOR });
-      this.boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, boxes.length);
-      this.boxes.frustumCulled = false;
-      this.boxes.castShadow = this.boxes.receiveShadow = this.plan!.surface.shadows;
-      this.scene.add(this.boxes);
+    for (const part of this.parts.values()) part.mesh.visible = shown > 0 && part.used > 0;
+    if (shown <= 0) return; // nothing to see: keep what was there
+    if (this.partsShown !== boxes) {
+      this.partsShown = boxes;
+      const kinds = new Map<PartShape, Box[]>();
+      for (const b of boxes) {
+        const kind = b.shape ?? 'box';
+        const same = kinds.get(kind);
+        if (same) same.push(b);
+        else kinds.set(kind, [b]);
+      }
+      for (const part of this.parts.values()) part.used = 0;
+      for (const [kind, same] of kinds) this.placeParts(kind, same);
     }
-    const mesh = this.boxes;
-    const material = mesh.material as THREE.MeshLambertMaterial;
-    mesh.visible = shown > 0;
-    material.color.copy(this.boxColor).multiplyScalar(shown);
-    material.emissive.set(BACKGROUND).multiplyScalar(1 - shown);
-    if (mesh.userData.boxes === boxes) return;
-    mesh.userData.boxes = boxes;
+    for (const part of this.parts.values()) {
+      part.mesh.visible = part.used > 0;
+      const material = part.mesh.material as THREE.MeshLambertMaterial;
+      material.color.setScalar(shown);
+      material.emissive.set(BACKGROUND).multiplyScalar(1 - shown);
+    }
+  }
+
+  private placeParts(kind: PartShape, boxes: Box[]) {
+    let part = this.parts.get(kind);
+    if (part && part.mesh.instanceMatrix.count < boxes.length) {
+      this.removePart(kind);
+      part = undefined;
+    }
+    if (!part) {
+      const mesh = new THREE.InstancedMesh(partGeometry(kind), new THREE.MeshLambertMaterial(), boxes.length);
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = this.plan!.surface.shadows;
+      this.scene.add(mesh);
+      this.parts.set(kind, (part = { mesh, used: 0 }));
+    }
+    const { mesh } = part;
+    part.used = mesh.count = boxes.length;
     const m = new THREE.Matrix4();
     const shade = new THREE.Color();
     boxes.forEach((b, i) => {
       mesh.setMatrixAt(i, setMatrix(m, b.center, b.right, b.up, b.size));
-      mesh.setColorAt(i, shade.setScalar(b.shade ** 2.2));
+      mesh.setColorAt(i, shade.copy(this.colorOf(b.color)).multiplyScalar(b.shade ** 2.2));
     });
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
     mesh.instanceMatrix.needsUpdate = true;
   }
 
-  private clearBoxes() {
-    if (!this.boxes) return;
-    this.scene.remove(this.boxes);
-    this.boxes.geometry.dispose();
-    (this.boxes.material as THREE.Material).dispose();
-    this.boxes.dispose();
-    this.boxes = undefined;
+  private colorOf(hex: string | undefined): THREE.Color {
+    if (!hex) return this.boxColor;
+    let color = this.partColors.get(hex);
+    if (!color) this.partColors.set(hex, (color = new THREE.Color(hex)));
+    return color;
   }
 
-  /** Renders a world state and resolves once the GPU work is submitted. */
+  private removePart(kind: PartShape) {
+    const part = this.parts.get(kind);
+    if (!part) return;
+    this.parts.delete(kind);
+    this.scene.remove(part.mesh);
+    part.mesh.geometry.dispose();
+    (part.mesh.material as THREE.Material).dispose();
+    part.mesh.dispose();
+  }
+
+  /** Renders a world state and resolves once the GPU work is submitted. Draws nothing if another plan is set meanwhile. */
   async render(state: WorldState): Promise<void> {
-    if (!this.plan) throw new Error('setPlan must be called before render');
+    const { plan } = this;
+    if (!plan) throw new Error('setPlan must be called before render');
+    // The template's picture first: the frame and the picture over it are then
+    // drawn in one go. Drawn apart, the browser would show the next frame's
+    // start before ever showing the picture (specs/template-runtime).
+    const picture = state.scene && state.scene.share > 0 ? await this.scenePicture(state.scene) : undefined;
+    if (this.plan !== plan) return picture?.close();
     this.pose(state);
     // Three.js redraws shadows once per screen refresh. An export draws many
     // frames in that time, and each needs shadows of its own.
     (this.renderer as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
     this.renderer.render(this.scene, this.camera);
+    if (picture) this.overlay.draw(this.renderer, picture, state.scene!.share);
+  }
+
+  /** The template's own picture of a move, to lay over the photo at rest. */
+  private async scenePicture(state: SceneState): Promise<ImageBitmap | undefined> {
+    const { plan } = this;
+    const session = this.sceneSandbox();
+    // Whether the settings, the photos or the size changed while this frame waited: it is not wanted any more.
+    const stale = () => this.sandbox !== session || this.plan !== plan;
+    const sandbox = await session?.ready;
+    if (!session || !sandbox || sandbox.failed || stale()) return undefined;
+    try {
+      if (session.move !== state.move.index) {
+        const [fromImage, toImage] = await Promise.all([this.bitmapOf(state.move.from.photoId), this.bitmapOf(state.move.to.photoId)]);
+        if (stale()) {
+          fromImage.close();
+          toImage.close();
+          return undefined;
+        }
+        const { from, to } = state.move;
+        sandbox.move({ index: state.move.index, from: { rect: from.rect, crop: from.crop }, to: { rect: to.rect, crop: to.crop }, fromImage, toImage, duration: state.move.duration, seed: state.move.seed });
+        session.move = state.move.index;
+      }
+      return await sandbox.frameAt({ index: state.move.index, t: state.t, level: state.level, beat: state.pulse });
+    } catch (err) {
+      if (!stale()) this.failTemplate(err);
+      return undefined;
+    }
+  }
+
+  private failTemplate(err: unknown) {
+    if (this.sceneFailure) return;
+    this.sceneFailure = err instanceof TemplateFailure ? err : new TemplateFailure(String(err));
+    this.onTemplateFailure?.(this.sceneFailure);
+  }
+
+  /** The sandbox for the plan's scene, started when first needed and kept while the scene, its settings and the frame stay the same. */
+  private sceneSandbox(): SandboxSession | undefined {
+    const plan = this.plan!;
+    if (!plan.scene || this.sceneFailure) return undefined;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const key = JSON.stringify([plan.scene, plan.seed, plan.quality, size.x, size.y]);
+    if (this.sandbox?.key === key) return this.sandbox;
+    this.closeSandbox();
+    const namespace = plan.scene.name.split('/')[0]!;
+    const template = templateCode.get(namespace);
+    if (template === undefined) {
+      this.failTemplate(new TemplateFailure(`the code of "${namespace}" is not installed`));
+      return undefined;
+    }
+    const assets = Object.fromEntries(Object.entries(template.assets).map(([path, bytes]) => [path, bytes.slice().buffer]));
+    const stop = new AbortController();
+    const failed = (err: unknown) => {
+      if (this.sandbox === session) this.failTemplate(err);
+      return undefined;
+    };
+    const ready = SceneSandbox.open(
+      template.code,
+      { assets, scene: plan.scene.name, width: size.x, height: size.y, fov: plan.camera.verticalFovDeg, quality: plan.quality, params: plan.scene.params, seed: plan.seed, background: `#${BACKGROUND.toString(16).padStart(6, '0')}`, forceWebGL: this.backend === 'webgl2' },
+      { onFailure: failed, signal: stop.signal },
+    ).catch(failed);
+    const session: SandboxSession = { key, ready, stop };
+    this.sandbox = session;
+    return session;
+  }
+
+  /** Ends the template's code at once, also while it is still starting. */
+  private closeSandbox() {
+    const old = this.sandbox;
+    this.sandbox = undefined;
+    old?.stop.abort();
+  }
+
+  /** A copy of a photo's image for the template's code: no larger than the frame needs. */
+  private async bitmapOf(photoId: string): Promise<ImageBitmap> {
+    const image = this.images.get(photoId);
+    if (!image) return createImageBitmap(new ImageData(new Uint8ClampedArray([11, 13, 18, 255]), 1, 1));
+    const { width, height } = image instanceof HTMLImageElement ? { width: image.naturalWidth, height: image.naturalHeight } : image;
+    const most = Math.max(this.renderer.getSize(new THREE.Vector2()).x, this.renderer.getSize(new THREE.Vector2()).y) * 1.5;
+    const scale = Math.min(1, most / Math.max(width, height));
+    return createImageBitmap(image, scale < 1 ? { resizeWidth: Math.round(width * scale), resizeHeight: Math.round(height * scale), resizeQuality: 'high' } : {});
   }
 
   get canvas(): HTMLCanvasElement | OffscreenCanvas {
@@ -495,6 +685,7 @@ export class KynepixRenderer {
   }
 
   private clearTiles() {
+    this.effect.hide();
     const old = this.tiles;
     this.tiles = [];
     for (const t of old) {
@@ -503,15 +694,47 @@ export class KynepixRenderer {
       this.disposeUnused(t.look.map.value as THREE.Texture);
       t.look.material.dispose();
     }
-    this.clearBoxes();
+    for (const kind of [...this.parts.keys()]) this.removePart(kind);
+    this.partsShown = undefined;
   }
 
   dispose() {
+    this.closeSandbox();
+    this.overlay.dispose();
     this.clearTiles();
+    this.effect.dispose();
+    this.cloud.dispose();
     for (const t of this.textures.values()) t.dispose();
     this.textures.clear();
     this.renderer.dispose();
   }
+}
+
+/** Share of a cloud's particles that is drawn without a graphics card. */
+const SOFTWARE_SHARE = 0.012;
+
+/** Whether it can draw into textures of full precision: not every phone can with WebGL. */
+function drawsFloats({ backend }: THREE.WebGPURenderer): boolean {
+  const { gl } = backend as unknown as { gl?: WebGL2RenderingContext };
+  return !gl || gl.getExtension('EXT_color_buffer_float') !== null;
+}
+
+function isSoftware({ backend }: THREE.WebGPURenderer): boolean {
+  const { gl, device } = backend as unknown as { gl?: WebGL2RenderingContext; device?: { adapterInfo?: { isFallbackAdapter?: boolean; description?: string } } };
+  if (!gl) return device?.adapterInfo?.isFallbackAdapter ?? false;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+}
+
+type PartShape = NonNullable<Box['shape']>;
+
+/** A part of size 1. A ring's tube is thin, and its radius is 1. */
+function partGeometry(kind: PartShape): THREE.BufferGeometry {
+  if (kind === 'rod') return new THREE.CylinderGeometry(0.5, 0.5, 1, 8, 1);
+  if (kind === 'ball') return new THREE.SphereGeometry(0.5, 16, 10);
+  if (kind === 'ring') return new THREE.TorusGeometry(1, 0.035, 8, 64);
+  if (kind === 'hoop') return new THREE.TorusGeometry(1, 0.005, 6, 128);
+  return new THREE.BoxGeometry(1, 1, 1);
 }
 
 /** Places something by its centre, its right and up directions, and its size along right, up and right x up. */

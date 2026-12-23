@@ -35,6 +35,7 @@ const cases: Record<string, PlanInputs & { template?: string; settings?: Setting
   'infinite-zoom-12-out': { template: 'infinite-zoom', photos: photos(12), seed: 9, aspect: '9:16', length: 80, settings: { direction: 'out' } },
   'infinite-zoom-12-pixel-music': { template: 'infinite-zoom', photos: photos(12), seed: 10, aspect: '16:9', music: clickTrack, settings: { size: 'pixel' } },
   'flock-12': { template: 'flock', photos: photos(12), seed: 11, aspect: '16:9', length: 80 },
+  'point-cloud-12': { template: 'point-cloud', photos: photos(12), seed: 13, aspect: '16:9', length: 80 },
   'shapeshifter-12': { template: 'shapeshifter', photos: photos(12), seed: 12, aspect: '16:9', length: 60 },
 };
 

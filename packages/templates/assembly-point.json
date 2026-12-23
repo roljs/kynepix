@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "name": "Assembly Point",
   "description": "Every photo floats in pieces that make no sense until the camera reaches the one spot they were made for, where they snap into the whole picture. Inspired by Felice Varini's anamorphic paintings and Georges Rousse.",
-  "photoCount": { "min": 5, "max": 100 },
+  "photoCount": { "min": 5, "max": 200 },
   "layout": {
     "kind": "packed-plane",
     "margin": { "min": 0.05, "max": 0.09 },

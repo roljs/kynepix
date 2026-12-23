@@ -17,6 +17,8 @@ if (process.env.KYNEPIX_SOFTWARE_GL === '1' && process.platform !== 'darwin') {
 /** How long a closing window may take to save before it is closed anyway. */
 const FLUSH_TIMEOUT_MS = 10_000;
 
+/** The user is quitting the app, not only closing its window (on a Mac these differ). */
+let quitting = false;
 let mainWindow: BrowserWindow | undefined;
 let services: MainServices | undefined;
 
@@ -54,6 +56,8 @@ function createWindow(): BrowserWindow {
       // Saves already under way are finished first.
       void Promise.allSettled([services?.writer.abortAll(), services?.store.idle()]).then(() => {
         if (!win.isDestroyed()) win.close();
+        // Holding the window open to save stopped the quit; go on with it.
+        if (quitting) app.quit();
       });
     };
     const onFlushed = (ev: Electron.IpcMainEvent) => {
@@ -92,6 +96,10 @@ void app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  quitting = true;
 });
 
 app.on('window-all-closed', () => {

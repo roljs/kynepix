@@ -4,33 +4,17 @@
 import type { Box, Flock, Move, ScenePlan, Vec3 } from '../plan/types';
 import type { TileState } from './tiles';
 
-/** Wing beats a second without music. */
+/** Wing beats a second. */
 const PACE = 1.05;
 /** Gap between neighbours, as a share of their size. */
 const GAP = 0.03;
 /** Streaks of wind that show how fast the flock flies. */
 const STREAKS = 46;
 
-/** Counts beats, with fractions in between, so that wings can follow the music. */
-export function beatCount(plan: ScenePlan, t: number): number {
-  const pulses = plan.music.pulses;
-  if (!pulses || pulses.length < 2) return t * PACE;
-  let lo = 0;
-  let hi = pulses.length - 1;
-  if (t <= pulses[0]![0]) return (t - pulses[0]![0]) / (pulses[1]![0] - pulses[0]![0]);
-  if (t >= pulses[hi]![0]) return hi + (t - pulses[hi]![0]) / (pulses[hi]![0] - pulses[hi - 1]![0]);
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (pulses[mid]![0] <= t) lo = mid;
-    else hi = mid;
-  }
-  return lo + (t - pulses[lo]![0]) / (pulses[hi]![0] - pulses[lo]![0]);
-}
-
 /** flat: how much each photo has opened, by tile. u: phase of the current move, 0 or 1 in a hold. */
 export function flockAt(plan: ScenePlan, flock: Flock, t: number, move: Move | undefined, u: number, flat: ReadonlyMap<number, number>): { tiles: TileState[]; boxes: Box[] } {
   const strength = move?.motion.strength ?? 0;
-  const beats = beatCount(plan, t);
+  const beats = t * PACE;
   const midway = Math.sin(Math.PI * u) ** 2;
   // The planes close up around a photo, where the pattern fits together, and drift apart in between.
   const open = 0.3 + 0.7 * midway;

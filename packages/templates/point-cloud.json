@@ -1,0 +1,63 @@
+{
+  "$schema": "./schema.json",
+  "formatVersion": "1.4.0",
+  "id": "point-cloud",
+  "version": "1.0.0",
+  "name": "Point Cloud",
+  "description": "The wind takes each photo apart into hundreds of thousands of grains of light and colour. They drift and swirl through turbulent air, each with its own weight and lifetime, and settle as the next photo.",
+  "photoCount": { "min": 5, "max": 200 },
+  "layout": {
+    "kind": "cloud",
+    "density": 0.6,
+    "lifetime": 4,
+    "lifetimeVariance": 0.5,
+    "grain": 0.8,
+    "forces": { "turbulence": 1, "eddies": 1, "wind": 1, "vortex": 0.6, "gravity": 0, "mass": 1 },
+    "blur": 1,
+    "orbit": 26
+  },
+  "choreography": {
+    "kind": "shuffled-tour",
+    "order": "shuffle",
+    "maxAdjacentFraction": 0.5,
+    "holdFill": 1,
+    "flight": { "pullBack": { "min": 1.2, "max": 1.4 }, "arcHeight": 0, "overshoot": 0, "roll": { "min": -6, "max": 6 }, "height": 1, "tilt": 0, "loops": 0 }
+  },
+  "motion": {
+    "palette": [{ "kind": "none", "weight": 1, "strength": 0 }],
+    "energyResponse": { "min": 0.45, "max": 1.6 },
+    "stiffness": 1,
+    "damping": 1,
+    "intensity": 1
+  },
+  "timing": { "minHold": 1.5, "hold": { "min": 2, "max": 3 }, "move": { "min": 3.2, "max": 5.6 }, "suggestedLength": 60 },
+  "quality": {
+    "high": { "surfaceResolution": 64, "shadows": true },
+    "medium": { "surfaceResolution": 48, "shadows": true },
+    "low": { "surfaceResolution": 32, "shadows": false }
+  },
+  "settings": [
+    { "kind": "slider", "id": "density", "label": "Density", "ends": ["Sparse", "Dense"], "min": 0.1, "max": 1, "step": 0.1, "default": 0.6, "path": "layout.density" },
+    { "kind": "slider", "id": "lifetime", "label": "Lifetime", "ends": ["Brief sparks", "Drift for long"], "min": 0.5, "max": 8, "step": 0.5, "default": 4, "path": "layout.lifetime" },
+    { "kind": "slider", "id": "turbulence", "label": "Turbulence", "ends": ["Calm air", "Stormy"], "min": 0, "max": 2.5, "step": 0.1, "default": 1, "path": "layout.forces.turbulence" },
+    { "kind": "slider", "id": "eddies", "label": "Size of the eddies", "ends": ["Fine curls", "Broad sweeps"], "min": 0.4, "max": 2.4, "step": 0.2, "default": 1, "path": "layout.forces.eddies" },
+    { "kind": "slider", "id": "wind", "label": "Wind", "ends": ["None", "Strong"], "min": 0, "max": 2.5, "step": 0.1, "default": 1, "path": "layout.forces.wind" },
+    { "kind": "slider", "id": "vortex", "label": "Vortex", "ends": ["None", "Strong"], "min": 0, "max": 2.5, "step": 0.1, "default": 0.6, "path": "layout.forces.vortex" },
+    { "kind": "slider", "id": "gravity", "label": "Gravity", "ends": ["Rises like embers", "Falls like sand"], "min": -1.5, "max": 1.5, "step": 0.1, "default": 0, "path": "layout.forces.gravity" },
+    { "kind": "slider", "id": "mass", "label": "Weight of the grains", "ends": ["Smoke", "Gravel"], "min": 0.2, "max": 5, "step": 0.2, "default": 1, "path": "layout.forces.mass" },
+    { "kind": "slider", "id": "grain", "label": "Size of the grains", "ends": ["Fine", "Coarse"], "min": 0.3, "max": 1.8, "step": 0.1, "default": 0.8, "path": "layout.grain" },
+    { "kind": "slider", "id": "blur", "label": "Depth of field", "ends": ["All sharp", "Shallow"], "min": 0, "max": 2, "step": 0.1, "default": 1, "path": "layout.blur" },
+    {
+      "kind": "choice",
+      "id": "pace",
+      "label": "Pace of the drift",
+      "default": "flowing",
+      "options": [
+        { "value": "quick", "label": "Quick", "set": { "timing.move": { "min": 2.8, "max": 3.6 } } },
+        { "value": "flowing", "label": "Flowing", "set": {} },
+        { "value": "slow", "label": "Slow and dreamy", "set": { "timing.move": { "min": 4.4, "max": 8.5 } } }
+      ]
+    },
+    { "kind": "slider", "id": "orbit", "label": "Camera swing", "ends": ["Straight on", "Wide"], "min": 0, "max": 44, "step": 2, "default": 26, "path": "layout.orbit" }
+  ]
+}

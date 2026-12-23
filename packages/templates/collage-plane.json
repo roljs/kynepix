@@ -5,7 +5,7 @@
   "version": "1.1.0",
   "name": "Collage Plane",
   "description": "All your photos on one giant collage. The camera flies from photo to photo while the collage tilts, bends, ripples and warps beneath it. Inspired by David Hockney's photo joiners and Victor Vasarely's warped grids.",
-  "photoCount": { "min": 5, "max": 100 },
+  "photoCount": { "min": 5, "max": 200 },
   "layout": {
     "kind": "packed-plane",
     "margin": { "min": 0.025, "max": 0.05 },
