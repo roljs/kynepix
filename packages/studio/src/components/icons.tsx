@@ -1,6 +1,5 @@
 // Line icons, 24 x 24, drawn in the current text colour.
 const PATHS = {
-  logo: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 3l4 8M20.5 9H12M19 17.5 14.5 10M12 21l-4-8M3.5 15H12M5 6.5 9.5 14',
   studio: 'M4 9h16v10H4zM4 9l2-5 3.5 0L7.5 9M12 9l2-5h3.5L15.500 9M20 9V5',
   folder: 'M3 6h6l2 2.500h10V19H3z',
   plus: 'M12 5v14M5 12h14',

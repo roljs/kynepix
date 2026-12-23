@@ -127,7 +127,6 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
   border-radius: 9px;
   background: var(--accent-soft);
   border: 1px solid var(--accent-line);
-  color: var(--accent);
 }
 .title {
   width: 100%;
