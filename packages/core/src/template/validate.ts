@@ -1,4 +1,5 @@
 // Template validation and the built-in catalog (specs/template-definition).
+import { settingProblems } from './settings';
 import { TEMPLATE_FORMAT_VERSION, templateSchema, type Template } from './schema';
 
 export interface TemplateError {
@@ -45,7 +46,10 @@ export function validateTemplate(data: unknown): ValidationResult {
     };
   }
   const parsed = templateSchema.safeParse(migrate(record));
-  if (parsed.success) return { ok: true, template: parsed.data };
+  if (parsed.success) {
+    const problems = settingProblems(parsed.data);
+    return problems.length ? { ok: false, errors: problems.map((message) => ({ path: 'settings', message })) } : { ok: true, template: parsed.data };
+  }
   return {
     ok: false,
     errors: parsed.error.issues.map((issue) => ({ path: issue.path.map(String).join('.'), message: issue.message })),

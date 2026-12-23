@@ -86,7 +86,7 @@ test('a 40 second video at 60 fps has 2400 frames', async ({ page }) => {
 
 // Scenario: Audio in sync
 test('the music in the export lines up with the planned camera moves', async ({ page }) => {
-  const init = await page.evaluate(() => window.harness.init({ forceWebGL: true, photos: 6, musicSeconds: 16, width: 160, height: 90 }));
+  const init = await page.evaluate(() => window.harness.init({ forceWebGL: true, photos: 6, musicSeconds: 22, width: 160, height: 90 }));
   expect(init.ok && init.plan.music.beatSynced).toBe(true);
   const moves = await page.evaluate(() => window.harness.plan()!.moves.filter((m) => m.onBeat).map((m) => m.start));
   expect(moves.length).toBeGreaterThanOrEqual(4);
@@ -101,7 +101,7 @@ test('the music in the export lines up with the planned camera moves', async ({ 
   // Every camera move planned on a beat starts on a click in the file, to within one frame.
   for (const start of moves) expect(Math.min(...r.onsets.map((o) => Math.abs(o - start)))).toBeLessThan(1 / 30);
   // The audio does not make the file longer than the video.
-  expect(r.duration).toBeLessThanOrEqual(16 + 1 / 30);
+  expect(r.duration).toBeLessThanOrEqual(22 + 1 / 30);
   const probe = ffprobe(r.base64!);
   if (probe) expect(probe.audioCodec).toBe('aac');
 });

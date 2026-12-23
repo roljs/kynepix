@@ -15,6 +15,13 @@ export function paramMidpoint(param: NumberParam): number {
   return (param.min + param.max) / 2;
 }
 
+/** The largest value a parameter can take. */
+export function paramMax(param: NumberParam): number {
+  if (typeof param === 'number') return param;
+  if ('choices' in param) return Math.max(...param.choices);
+  return param.max;
+}
+
 /** The smallest value a parameter can take. */
 export function paramMin(param: NumberParam): number {
   if (typeof param === 'number') return param;

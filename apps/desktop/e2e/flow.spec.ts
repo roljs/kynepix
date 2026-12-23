@@ -17,16 +17,18 @@ test('create a project from photos and a click track, preview it and export it',
   await newProjectWithPhotos(page, env, photos);
   await expect(page.getByTestId('photo-count')).toHaveText('6 photos');
 
-  // Template & Music
-  await page.getByRole('tab', { name: 'Template & Music' }).click();
+  // Template, pace and music
   await expect(page.getByRole('button', { name: /Collage Plane/ })).toHaveAttribute('aria-pressed', 'true');
   answer(env, 'music', music);
   await page.getByRole('button', { name: 'Add music…' }).click();
   await expect(page.getByTestId('music-name')).toContainText('click.wav', { timeout: 60_000 });
   await expect(page.getByTestId('music-name')).toContainText('120 BPM');
+  // The music takes over the pace: there is nothing left to set.
+  await expect(page.getByTestId('music-pace')).toContainText('6 photos in 0:16');
+  await expect(page.getByLabel('Time on each photo in seconds')).toHaveCount(0);
+  await expect(page.getByLabel('Video length in seconds')).toHaveCount(0);
 
   // Preview
-  await page.getByRole('tab', { name: 'Preview & Export' }).click();
   await expect(page.getByTestId('time')).toHaveText(/0:00 \/ 0:16/);
   await page.getByRole('button', { name: 'Play' }).click();
   await expect(page.getByTestId('time')).not.toHaveText(/^0:00/, { timeout: 15_000 });

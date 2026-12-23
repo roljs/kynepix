@@ -13,9 +13,9 @@ jobs:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -34,14 +34,21 @@ jobs:
       - name: End-to-end tests (Windows)
         if: runner.os == 'Windows'
         run: pnpm test:e2e
+      - name: Keep the web app (static files for any web server)
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: kynepix-web
+          path: apps/web/dist
+          if-no-files-found: error
 
   windows-installer:
     # Task 12.3: build the installer, install it silently and launch the installed app.
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -62,7 +69,7 @@ jobs:
           "KYNEPIX_APP_EXE=$exe" >> $env:GITHUB_ENV
       - name: Launch the installed app
         run: pnpm exec playwright test --trace off --project=desktop installed
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kynepix-windows-installer
           path: apps/desktop/release/Kynepix-Setup-*.exe

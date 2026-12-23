@@ -1,12 +1,12 @@
 import { mkdtempSync, promises as fs, existsSync, readdirSync, writeFileSync, mkdirSync, copyFileSync, renameSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from '@kynepix/core';
 import { ExportWriter } from '../../src/main/exportWriter';
 import { FileAccess, fingerprint, photosInFolder, relink } from '../../src/main/files';
 import { ProjectsStore } from '../../src/main/projectsStore';
-import { generationBlocker, planAdditions } from '../../src/shared/importRules';
+import { generationBlocker, planAdditions } from '@kynepix/studio/importRules';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../fixtures/photos');
 let tmp: string;
@@ -28,8 +28,8 @@ describe('photo import rules', () => {
   });
 
   // Scenario: Too many photos
-  it('accepts only up to 100 photos and reports the rest', () => {
-    const existing = Array.from({ length: 95 }, (_, i) => `/p/${i}.jpg`);
+  it('accepts only up to 200 photos and reports the rest', () => {
+    const existing = Array.from({ length: 195 }, (_, i) => `/p/${i}.jpg`);
     const adding = Array.from({ length: 10 }, (_, i) => `/q/${i}.jpg`);
     const r = planAdditions(existing, adding);
     expect(r.accepted).toHaveLength(5);
@@ -111,6 +111,29 @@ describe('projects store', () => {
     expect(readdirSync(path.join(tmp, 'p1'))).toEqual(['project.json']);
   });
 
+  // Scenario: App closed after a change
+  it('is idle only when every save has finished', async () => {
+    const store = new ProjectsStore(path.join(tmp, 'projects'));
+    const p = createProject({ id: 'p1', name: 'A', now: 1, seed: 1, appVersion: '0' });
+    void store.save(p);
+    void store.save({ ...p, name: 'B' });
+    await store.idle();
+    expect(JSON.parse(await fs.readFile(path.join(tmp, 'projects/p1/project.json'), 'utf8'))).toMatchObject({ name: 'B' });
+  });
+
+  it('saves even when another program holds the file for a moment', async () => {
+    const store = new ProjectsStore(tmp);
+    const locked = () => Promise.reject(Object.assign(new Error('locked'), { code: 'EPERM' }));
+    const rename = vi.spyOn(fs, 'rename').mockImplementationOnce(locked).mockImplementationOnce(locked);
+    try {
+      await store.save(project());
+      expect(rename).toHaveBeenCalledTimes(3);
+    } finally {
+      rename.mockRestore();
+    }
+    expect(readdirSync(path.join(tmp, 'p1'))).toEqual(['project.json']);
+  });
+
   it('writes atomically and refuses unsafe ids', async () => {
     const store = new ProjectsStore(tmp);
     await store.save(project());
@@ -160,6 +183,19 @@ describe('export writer', () => {
     const id = await w.begin(dest());
     await expect(w.write(id, 0, new Uint8Array(10))).rejects.toMatchObject({ code: 'disk-full', message: expect.stringMatching(/disk is full/) });
     expect(readdirSync(tmp)).toEqual([]);
+  });
+
+  it('says so and leaves no partial file when the old video cannot be replaced', async () => {
+    writeFileSync(dest(), 'old');
+    const rename = async () => {
+      throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+    };
+    const w = new ExportWriter({ open: fs.open, rename, rm: fs.rm } as never);
+    const id = await w.begin(dest());
+    await w.write(id, 0, new Uint8Array([7]));
+    await expect(w.finish(id)).rejects.toMatchObject({ code: 'destination-busy', message: expect.stringMatching(/video\.mp4 could not be replaced/) });
+    expect(readdirSync(tmp)).toEqual(['video.mp4']);
+    expect(await fs.readFile(dest(), 'utf8')).toBe('old');
   });
 
   it('replaces an existing file only when the export finishes', async () => {

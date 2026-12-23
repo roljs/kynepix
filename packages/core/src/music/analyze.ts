@@ -9,8 +9,9 @@
 //                    beat refined to the nearest transient at 1 ms resolution
 //   reliability      how periodic the onset curve is and how strongly beats
 //                    land on onsets
+//   levels           loudness of six ranges from bass to treble, each normalised to 0..1
 //   energy           RMS loudness in dB, smoothed, normalised to 0..1
-import type { MusicTiming } from '../plan/types';
+import type { MusicTiming, SoundLevels } from '../plan/types';
 
 export interface MusicAnalysis extends MusicTiming {
   /** Estimated tempo in beats per minute (0 when no reliable beat). */
@@ -21,12 +22,16 @@ export interface MusicAnalysis extends MusicTiming {
   version: number;
 }
 
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 3;
 
 const TARGET_RATE = 11025;
 const FRAME_RATE = 100; // onset frames per second
 const WINDOW = 512;
 const ENERGY_RATE = 10;
+/** Edges of the ranges sound levels are measured in, in Hz. */
+const RANGES = [40, 120, 250, 500, 1000, 2200, 5500];
+/** Onset frames for each value of a range's loudness: 12.5 values a second. */
+const LEVEL_FRAMES = 8;
 const MIN_BPM = 50;
 const MAX_BPM = 210;
 const RELIABLE_CONFIDENCE = 0.35;
@@ -81,7 +86,7 @@ function fft(re: Float64Array, im: Float64Array) {
 }
 
 /** Spectral-flux onset strength at FRAME_RATE frames per second; frame i is centred on time i / FRAME_RATE. */
-function onsetStrength(data: Float32Array, rate: number): Float64Array {
+function onsetStrength(data: Float32Array, rate: number): { onset: Float64Array; levels: SoundLevels } {
   const hop = rate / FRAME_RATE;
   const frames = Math.floor(data.length / hop);
   const hann = Float64Array.from({ length: WINDOW }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / WINDOW));
@@ -90,6 +95,8 @@ function onsetStrength(data: Float32Array, rate: number): Float64Array {
   const onset = new Float64Array(frames);
   const re = new Float64Array(WINDOW);
   const im = new Float64Array(WINDOW);
+  const edges = RANGES.map((hz) => Math.min(bins, Math.max(1, Math.round((hz * WINDOW) / rate))));
+  const loudness = Array.from({ length: RANGES.length - 1 }, () => new Float64Array(Math.ceil(frames / LEVEL_FRAMES)));
   for (let f = 0; f < frames; f++) {
     const centre = Math.round(f * hop);
     for (let i = 0; i < WINDOW; i++) {
@@ -105,6 +112,12 @@ function onsetStrength(data: Float32Array, rate: number): Float64Array {
       const d = cur[b]! - prev[b]!;
       if (d > 0) flux += d;
     }
+    loudness.forEach((range, r) => {
+      let power = 0;
+      for (let b = edges[r]!; b < Math.max(edges[r]! + 1, edges[r + 1]!); b++) power += re[b]! ** 2 + im[b]! ** 2;
+      const k = Math.floor(f / LEVEL_FRAMES);
+      range[k] = Math.max(range[k]!, power);
+    });
     onset[f] = f === 0 ? 0 : flux;
     prev = cur;
   }
@@ -130,7 +143,17 @@ function onsetStrength(data: Float32Array, rate: number): Float64Array {
   }
   const sd = Math.sqrt(out.reduce((s, x) => s + x * x, 0) / Math.max(1, frames)) || 1;
   for (let i = 0; i < frames; i++) out[i] = out[i]! / sd;
-  return out;
+  return { onset: out, levels: { rate: FRAME_RATE / LEVEL_FRAMES, ranges: loudness.map(normaliseLoudness) } };
+}
+
+/** Loudness from 0 (as quiet as this range usually gets) to 1 (its peaks). */
+function normaliseLoudness(power: Float64Array): number[] {
+  const db = Array.from(power, (p) => 10 * Math.log10(p + 1e-6));
+  const sorted = [...db].sort((a, b) => a - b);
+  const hi = sorted[Math.floor(0.97 * (sorted.length - 1))] ?? 0;
+  const lo = Math.max(hi - 40, Math.min(hi - 12, sorted[Math.floor(0.15 * (sorted.length - 1))] ?? 0));
+  // A range that is silent throughout has no peaks.
+  return db.map((x) => (hi < -40 ? 0 : Math.round(Math.min(1, Math.max(0, (x - lo) / (hi - lo))) * 100) / 100));
 }
 
 /** Tempo period (in onset frames) and how periodic the onset curve is (0..1). */
@@ -281,10 +304,11 @@ export function analyzeMusic(samples: Float32Array, sampleRate: number): MusicAn
   const duration = samples.length / sampleRate;
   const energy = energyCurve(samples, sampleRate);
   const { data, rate } = downsample(samples, sampleRate);
-  const onset = onsetStrength(data, rate);
+  const { onset, levels } = onsetStrength(data, rate);
   const { period, periodicity } = estimatePeriod(onset);
 
   let beats: number[] = [];
+  let accents: number[] = [];
   let confidence = 0;
   if (period > 0 && onset.length > period * 4) {
     const frames = trimWeakEdges(trackBeats(onset, period), onset);
@@ -293,6 +317,9 @@ export function analyzeMusic(samples: Float32Array, sampleRate: number): MusicAn
       data,
       rate,
     );
+    const strengths = frames.map((f) => Math.max(onset[f - 1] ?? 0, onset[f]!, onset[f + 1] ?? 0));
+    const strong = [...strengths].sort((a, b) => a - b)[Math.floor(0.95 * (strengths.length - 1))] || 1;
+    accents = strengths.map((s) => Math.round(Math.min(1, s / strong) * 1000) / 1000);
     const onBeat = frames.reduce((s, f) => s + Math.max(onset[f - 1] ?? 0, onset[f]!, onset[f + 1] ?? 0), 0) / Math.max(1, frames.length);
     const overall = onset.reduce((s, x) => s + x, 0) / onset.length || 1;
     const emphasis = Math.min(1, Math.max(0, (onBeat / overall - 1.5) / 3));
@@ -304,9 +331,11 @@ export function analyzeMusic(samples: Float32Array, sampleRate: number): MusicAn
     duration,
     tempo: beatReliable ? Math.round(((60 * FRAME_RATE) / period) * 10) / 10 : 0,
     beats: beatReliable ? beats.map((b) => Math.round(b * 1e4) / 1e4) : [],
+    accents: beatReliable ? accents : [],
     beatReliable,
     confidence,
     energy,
     energyRate: ENERGY_RATE,
+    levels,
   };
 }

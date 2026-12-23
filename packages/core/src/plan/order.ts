@@ -1,9 +1,9 @@
 // Photo visit order (specs/scene-planning: every photo featured, pins, revisits).
 import type { Rng } from '../random/pcg';
-import type { PhotoInfo } from './types';
+import type { PhotoInfo, PhotoOrder } from './types';
 
 export interface OrderOptions {
-  order: 'shuffle' | 'date' | 'sequence';
+  order: PhotoOrder;
   pinnedFirst?: string;
   pinnedLast?: string;
   /** Whether two photos are neighbours in the world (used to make flights cross it). */
@@ -32,14 +32,18 @@ function moveTo<T>(arr: T[], item: T, index: number) {
   arr.splice(index < 0 ? arr.length : index, 0, item);
 }
 
+/** The date photos are ordered by. A photo without a capture date uses the date its file was last changed. */
+const dateOf = (order: 'date-taken' | 'date-modified') => (p: PhotoInfo) => (order === 'date-taken' ? (p.takenAt ?? p.modifiedAt) : p.modifiedAt);
+
 /** One pass through `ids` in the template's base order, with pins applied. */
 function basePass(ids: string[], photos: PhotoInfo[], opts: OrderOptions, rng: Rng, first: boolean, last: boolean): string[] {
   let pass: string[];
   if (opts.order === 'shuffle') pass = rng.shuffle(ids);
-  else if (opts.order === 'date') {
-    const byId = new Map(photos.map((p) => [p.id, p]));
+  else if (opts.order !== 'sequence') {
+    const date = dateOf(opts.order);
+    const byId = new Map(photos.map((p) => [p.id, date(p)]));
     pass = ids
-      .map((id, i) => ({ id, i, t: byId.get(id)?.takenAt }))
+      .map((id, i) => ({ id, i, t: byId.get(id) }))
       .sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity) || a.i - b.i)
       .map((x) => x.id);
   } else pass = ids.slice();

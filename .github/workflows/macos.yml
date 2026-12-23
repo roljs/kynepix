@@ -1,0 +1,54 @@
+name: macOS
+
+# Mac minutes cost ten times as much as Linux ones, so this only runs when the
+# desktop app's own code or its packaging changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/src/**'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/electron-builder.yml'
+      - '.github/workflows/macos.yml'
+  pull_request:
+    paths:
+      - 'apps/desktop/src/**'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/electron-builder.yml'
+      - '.github/workflows/macos.yml'
+
+jobs:
+  mac-app:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the disk images
+        run: pnpm --filter @kynepix/desktop dist
+        env:
+          # electron-builder leaves apps in pull requests unsigned, to protect certificates.
+          # There is none here: the signature is ad-hoc, and Macs refuse the app without it.
+          CSC_FOR_PULL_REQUEST: 'true'
+      - name: Install from the disk image
+        run: |
+          ls -la apps/desktop/release/*.dmg
+          hdiutil attach "$(ls apps/desktop/release/Kynepix-*-arm64.dmg)" -mountpoint /tmp/kynepix -nobrowse
+          cp -R /tmp/kynepix/Kynepix.app "$HOME/Kynepix.app"
+          hdiutil detach /tmp/kynepix
+          codesign --verify --deep "$HOME/Kynepix.app"
+          echo "KYNEPIX_APP_EXE=$HOME/Kynepix.app/Contents/MacOS/Kynepix" >> "$GITHUB_ENV"
+      - name: Launch the installed app
+        run: pnpm exec playwright test --trace off --project=desktop installed
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kynepix-mac
+          path: apps/desktop/release/*.dmg
+          if-no-files-found: error

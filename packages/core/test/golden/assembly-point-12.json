@@ -1,0 +1,880 @@
+{
+ "planFormat": 2,
+ "templateId": "assembly-point",
+ "templateVersion": "1.0.0",
+ "seed": 6,
+ "moveSeeds": {},
+ "aspect": "16:9",
+ "duration": 60,
+ "quality": "high",
+ "surface": {
+  "resolution": 192,
+  "shadows": true,
+  "stiffness": 1.274512,
+  "damping": 1.186259
+ },
+ "camera": {
+  "verticalFovDeg": 40
+ },
+ "world": {
+  "kind": "sheet",
+  "width": 16,
+  "height": 10.354888,
+  "shape": {
+   "kind": "flat",
+   "radius": 0,
+   "closed": false
+  },
+  "maxLift": 2.300572
+ },
+ "photos": [
+  {
+   "photoId": "p003",
+   "center": [
+    -6.005601,
+    3.681645,
+    0.289342
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    -6.005601,
+    3.681645
+   ],
+   "lift": 0.289342,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 3.988797,
+   "height": 2.991598,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p012",
+   "center": [
+    -2.625117,
+    3.681645,
+    0.300817
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    -2.625117,
+    3.681645
+   ],
+   "lift": 0.300817,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 2.243698,
+   "height": 2.991598,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p001",
+   "center": [
+    1.004668,
+    3.681645,
+    0.33648
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    1.004668,
+    3.681645
+   ],
+   "lift": 0.33648,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 4.487397,
+   "height": 2.991598,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p007",
+   "center": [
+    5.756302,
+    3.681645,
+    0.16251
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    5.756302,
+    3.681645
+   ],
+   "lift": 0.16251,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 4.487397,
+   "height": 2.991598,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p008",
+   "center": [
+    -6.963139,
+    0.366318,
+    0.127033
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    -6.963139,
+    0.366318
+   ],
+   "lift": 0.127033,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 2.073721,
+   "height": 3.110582,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p004",
+   "center": [
+    -2.89708,
+    0.366318,
+    0.424438
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    -2.89708,
+    0.366318
+   ],
+   "lift": 0.424438,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 5.529923,
+   "height": 3.110582,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p002",
+   "center": [
+    1.168979,
+    0.366318,
+    0.590157
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    1.168979,
+    0.366318
+   ],
+   "lift": 0.590157,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 2.073721,
+   "height": 3.110582,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p010",
+   "center": [
+    5.235038,
+    0.366318,
+    0.087878
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    5.235038,
+    0.366318
+   ],
+   "lift": 0.087878,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 5.529923,
+   "height": 3.110582,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p011",
+   "center": [
+    -6.137883,
+    -3.315327,
+    0.509928
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    -6.137883,
+    -3.315327
+   ],
+   "lift": 0.509928,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 3.724234,
+   "height": 3.724234,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p006",
+   "center": [
+    -2.614941,
+    -3.315327,
+    0.16938
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    -2.614941,
+    -3.315327
+   ],
+   "lift": 0.16938,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 2.793176,
+   "height": 3.724234,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p009",
+   "center": [
+    1.528706,
+    -3.315327,
+    0.454578
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    1.528706,
+    -3.315327
+   ],
+   "lift": 0.454578,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 4.965645,
+   "height": 3.724234,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "photoId": "p005",
+   "center": [
+    6.137883,
+    -3.315327,
+    0.286779
+   ],
+   "right": [
+    1,
+    0,
+    0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "sheet": [
+    6.137883,
+    -3.315327
+   ],
+   "lift": 0.286779,
+   "bend": [
+    0,
+    0
+   ],
+   "width": 3.724234,
+   "height": 3.724234,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  }
+ ],
+ "boxes": [],
+ "fragments": {
+  "pieces": 6,
+  "scatter": 0.7,
+  "seed": 6
+ },
+ "visits": [
+  {
+   "photoId": "p012",
+   "tile": 1,
+   "distance": 4.109674,
+   "holdStart": 0,
+   "holdEnd": 3.007544
+  },
+  {
+   "photoId": "p005",
+   "tile": 11,
+   "distance": 5.116124,
+   "holdStart": 4.996625,
+   "holdEnd": 7.87195
+  },
+  {
+   "photoId": "p007",
+   "tile": 3,
+   "distance": 4.109674,
+   "holdStart": 10.373449,
+   "holdEnd": 13.366818
+  },
+  {
+   "photoId": "p004",
+   "tile": 5,
+   "distance": 4.273127,
+   "holdStart": 15.737398,
+   "holdEnd": 18.795656
+  },
+  {
+   "photoId": "p008",
+   "tile": 4,
+   "distance": 4.273127,
+   "holdStart": 21.057601,
+   "holdEnd": 23.661644
+  },
+  {
+   "photoId": "p006",
+   "tile": 9,
+   "distance": 5.116124,
+   "holdStart": 25.685913,
+   "holdEnd": 28.468882
+  },
+  {
+   "photoId": "p003",
+   "tile": 0,
+   "distance": 4.109674,
+   "holdStart": 31.017676,
+   "holdEnd": 33.902172
+  },
+  {
+   "photoId": "p002",
+   "tile": 6,
+   "distance": 4.273127,
+   "holdStart": 36.300976,
+   "holdEnd": 39.266738
+  },
+  {
+   "photoId": "p010",
+   "tile": 7,
+   "distance": 4.273127,
+   "holdStart": 41.81933,
+   "holdEnd": 44.86777
+  },
+  {
+   "photoId": "p001",
+   "tile": 2,
+   "distance": 4.109674,
+   "holdStart": 46.727009,
+   "holdEnd": 49.380069
+  },
+  {
+   "photoId": "p011",
+   "tile": 8,
+   "distance": 5.116124,
+   "holdStart": 51.781565,
+   "holdEnd": 54.848017
+  },
+  {
+   "photoId": "p009",
+   "tile": 10,
+   "distance": 5.116124,
+   "holdStart": 57.41706,
+   "holdEnd": 60
+  }
+ ],
+ "moves": [
+  {
+   "index": 0,
+   "fromPhotoId": "p012",
+   "toPhotoId": "p005",
+   "start": 3.007544,
+   "end": 4.996625,
+   "overshoot": 0.084632,
+   "flight": {
+    "kind": "sheet",
+    "height": 11.642789,
+    "roll": 0.745738,
+    "tilt": 25.982899,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "tilt",
+    "strength": 0.182365,
+    "frequency": 3,
+    "direction": [
+     0.781453,
+     -0.623965
+    ],
+    "origin": [
+     4.378212,
+     -4.658677
+    ],
+    "polarity": -1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 1,
+   "fromPhotoId": "p005",
+   "toPhotoId": "p007",
+   "start": 7.87195,
+   "end": 10.373449,
+   "overshoot": 0.064317,
+   "flight": {
+    "kind": "sheet",
+    "height": 9.425958,
+    "roll": -5.874473,
+    "tilt": 21.614777,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "tilt",
+    "strength": 0.169717,
+    "frequency": 3,
+    "direction": [
+     -0.054454,
+     0.998516
+    ],
+    "origin": [
+     -7.88588,
+     3.50429
+    ],
+    "polarity": -1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 2,
+   "fromPhotoId": "p007",
+   "toPhotoId": "p004",
+   "start": 13.366818,
+   "end": 15.737398,
+   "overshoot": 0.098004,
+   "flight": {
+    "kind": "sheet",
+    "height": 12.286386,
+    "roll": -3.760232,
+    "tilt": 25.950875,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "bend",
+    "strength": 0.23844,
+    "frequency": 3,
+    "direction": [
+     -0.933811,
+     -0.357766
+    ],
+    "origin": [
+     4.210999,
+     1.645039
+    ],
+    "polarity": 1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 3,
+   "fromPhotoId": "p004",
+   "toPhotoId": "p008",
+   "start": 18.795656,
+   "end": 21.057601,
+   "overshoot": 0.108181,
+   "flight": {
+    "kind": "sheet",
+    "height": 9.719695,
+    "roll": 9.385653,
+    "tilt": 22.306183,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "bend",
+    "strength": 0.245011,
+    "frequency": 3,
+    "direction": [
+     -1,
+     0
+    ],
+    "origin": [
+     -0.732857,
+     0.806878
+    ],
+    "polarity": 1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 4,
+   "fromPhotoId": "p008",
+   "toPhotoId": "p006",
+   "start": 23.661644,
+   "end": 25.685913,
+   "overshoot": 0.118207,
+   "flight": {
+    "kind": "sheet",
+    "height": 12.692581,
+    "roll": 1.630148,
+    "tilt": 17.495161,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "bend",
+    "strength": 0.156057,
+    "frequency": 3,
+    "direction": [
+     0.763179,
+     -0.646188
+    ],
+    "origin": [
+     -4.876447,
+     4.270592
+    ],
+    "polarity": -1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 5,
+   "fromPhotoId": "p006",
+   "toPhotoId": "p003",
+   "start": 28.468882,
+   "end": 31.017676,
+   "overshoot": 0.040992,
+   "flight": {
+    "kind": "sheet",
+    "height": 10.308593,
+    "roll": 10.620053,
+    "tilt": 27.296848,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "bend",
+    "strength": 0.137101,
+    "frequency": 3,
+    "direction": [
+     -0.436085,
+     0.899906
+    ],
+    "origin": [
+     3.602784,
+     -1.469673
+    ],
+    "polarity": 1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 6,
+   "fromPhotoId": "p003",
+   "toPhotoId": "p002",
+   "start": 33.902172,
+   "end": 36.300976,
+   "overshoot": 0.082609,
+   "flight": {
+    "kind": "sheet",
+    "height": 11.073825,
+    "roll": -5.627157,
+    "tilt": 25.428827,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "bend",
+    "strength": 0.235832,
+    "frequency": 3,
+    "direction": [
+     0.907768,
+     -0.419473
+    ],
+    "origin": [
+     6.130907,
+     3.162115
+    ],
+    "polarity": -1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 7,
+   "fromPhotoId": "p002",
+   "toPhotoId": "p010",
+   "start": 39.266738,
+   "end": 41.81933,
+   "overshoot": 0.070121,
+   "flight": {
+    "kind": "sheet",
+    "height": 10.576363,
+    "roll": 11.708686,
+    "tilt": 26.281011,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "bend",
+    "strength": 0.184944,
+    "frequency": 3,
+    "direction": [
+     1,
+     0
+    ],
+    "origin": [
+     3.465479,
+     3.075399
+    ],
+    "polarity": -1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 8,
+   "fromPhotoId": "p010",
+   "toPhotoId": "p001",
+   "start": 44.86777,
+   "end": 46.727009,
+   "overshoot": 0.064048,
+   "flight": {
+    "kind": "sheet",
+    "height": 8.159131,
+    "roll": -6.092117,
+    "tilt": 20.913494,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "bend",
+    "strength": 0.205511,
+    "frequency": 3,
+    "direction": [
+     -0.787089,
+     0.616839
+    ],
+    "origin": [
+     -7.478237,
+     2.067061
+    ],
+    "polarity": -1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 9,
+   "fromPhotoId": "p001",
+   "toPhotoId": "p011",
+   "start": 49.380069,
+   "end": 51.781565,
+   "overshoot": 0.083257,
+   "flight": {
+    "kind": "sheet",
+    "height": 11.146921,
+    "roll": -1.484064,
+    "tilt": 24.218001,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "bend",
+    "strength": 0.133143,
+    "frequency": 3,
+    "direction": [
+     -0.714349,
+     -0.699789
+    ],
+    "origin": [
+     7.697918,
+     5.070713
+    ],
+    "polarity": -1
+   },
+   "onBeat": false
+  },
+  {
+   "index": 10,
+   "fromPhotoId": "p011",
+   "toPhotoId": "p009",
+   "start": 54.848017,
+   "end": 57.41706,
+   "overshoot": 0.049243,
+   "flight": {
+    "kind": "sheet",
+    "height": 11.923495,
+    "roll": -3.994451,
+    "tilt": 27.187466,
+    "longWay": false
+   },
+   "motion": {
+    "kind": "tilt",
+    "strength": 0.183277,
+    "frequency": 3,
+    "direction": [
+     1,
+     0
+    ],
+    "origin": [
+     7.75934,
+     -2.253651
+    ],
+    "polarity": 1
+   },
+   "onBeat": false
+  }
+ ],
+ "music": {
+  "used": false,
+  "beatSynced": false
+ }
+}

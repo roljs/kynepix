@@ -9,17 +9,20 @@ import type { Dialogs } from './dialogs';
 import { ExportWriter } from './exportWriter';
 import { existing, FileAccess, fingerprint, photosInFolder, relink } from './files';
 import { ProjectsStore } from './projectsStore';
+import { readTemplateFile, TemplatesStore, watchFolder } from './templatesStore';
+import type { FSWatcher } from 'node:fs';
 
 export interface MainServices {
   dialogs: Dialogs;
   store: ProjectsStore;
   access: FileAccess;
   writer: ExportWriter;
+  templates: TemplatesStore;
 }
 
 export function createServices(dialogs: Dialogs, dataDir: string, test: { failWritesAfterBytes?: number } = {}): MainServices {
   const writer = test.failWritesAfterBytes !== undefined ? new ExportWriter(diskFillingAfter(test.failWritesAfterBytes)) : new ExportWriter();
-  return { dialogs, store: new ProjectsStore(path.join(dataDir, 'projects')), access: new FileAccess(), writer };
+  return { dialogs, store: new ProjectsStore(path.join(dataDir, 'projects')), access: new FileAccess(), writer, templates: new TemplatesStore(path.join(dataDir, 'templates')) };
 }
 
 /** Test double: a disk that is full after `limit` bytes of export data. */
@@ -116,7 +119,12 @@ export function registerIpc(s: MainServices) {
     const dir = folder ?? app.getPath('videos');
     let chosen = await s.dialogs.saveVideo(path.join(dir, `${safe}.mp4`));
     if (!chosen) return null;
-    if (!/\.mp4$/i.test(chosen)) chosen += '.mp4';
+    if (!/\.mp4$/i.test(chosen)) {
+      // The save dialog checked the name without the extension, so check the real one here.
+      chosen += '.mp4';
+      const [exists] = await existing([chosen]);
+      if (exists && !(await s.dialogs.confirmReplace(chosen))) return null;
+    }
     destinations.add(path.resolve(chosen));
     return chosen;
   });
@@ -129,5 +137,38 @@ export function registerIpc(s: MainServices) {
   handle('export:abort', (id: number) => s.writer.abort(id));
   handle('export:reveal', (p: string) => {
     if (destinations.has(path.resolve(p))) shell.showItemInFolder(p);
+  });
+
+  handle('templates:list', () => s.templates.list());
+  handle('templates:save', (id: string, bytes: Uint8Array) => s.templates.save(id, bytes));
+  handle('templates:remove', (id: string) => s.templates.remove(id));
+  handle('templates:pick', async () => {
+    const file = await s.dialogs.openTemplate();
+    return file ? readTemplateFile(file) : null;
+  });
+  handle('templates:saveAs', async (fileName: string, bytes: Uint8Array) => {
+    const file = await s.dialogs.saveTemplate(path.join(app.getPath('documents'), path.basename(fileName)));
+    if (!file) return false;
+    await fs.writeFile(file, bytes);
+    return true;
+  });
+  // Development mode: one folder at a time, its files sent to the window that asked whenever they change.
+  let watching: FSWatcher | undefined;
+  ipcMain.handle('templates:develop', async (e) => {
+    const folder = await s.dialogs.openFolder('Choose the folder of a template');
+    if (!folder) return null;
+    watching?.close();
+    const sender = e.sender;
+    watching = watchFolder(
+      folder,
+      (files) => !sender.isDestroyed() && sender.send('templates:files', files),
+      (message) => !sender.isDestroyed() && sender.send('templates:files', { problem: message }),
+    );
+    sender.once('destroyed', () => watching?.close());
+    return folder;
+  });
+  handle('templates:stopDeveloping', () => {
+    watching?.close();
+    watching = undefined;
   });
 }

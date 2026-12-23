@@ -2,9 +2,10 @@
 // built-in template file.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { visibleHeightAt } from '../src/plan/camera';
-import { aspectValue, generatePlan } from '../src/plan/planner';
+import { aspectValue, visibleHeightAt } from '../src/plan/camera';
+import { generatePlan } from '../src/plan/planner';
 import type { AspectRatio, ScenePlan } from '../src/plan/types';
+import { WorldSimulator } from '../src/sim/world';
 import { validateTemplate } from '../src/template/validate';
 import { photos } from './fixtures/photos';
 
@@ -27,9 +28,27 @@ const rect = (p: ScenePlan['photos'][number]) => ({
 });
 
 describe('Collage Plane template file', () => {
-  // Task 6.3: passes validation and planning for 5, 37 and 100 photos
-  it.each([5, 37, 100])('plans %i photos', (n) => {
+  // Task 6.3: passes validation and planning for 5, 37 and 200 photos
+  it.each([5, 37, 200])('plans %i photos', (n) => {
     expect(plan(n).photos).toHaveLength(n);
+  });
+});
+
+describe('quality tiers', () => {
+  // Scenario: Lower tier keeps the same timing
+  it('keeps the duration, visit order and flights on every tier', () => {
+    const at = (quality: 'high' | 'medium' | 'low') => {
+      const r = generatePlan(template, { photos: photos(20), seed: 6, aspect: '16:9', length: 90, quality });
+      if (!r.ok) throw new Error('too short');
+      return r.plan;
+    };
+    const high = at('high');
+    for (const other of [at('medium'), at('low')]) {
+      expect(other.surface.resolution).toBeLessThan(high.surface.resolution);
+      expect(other.duration).toBe(high.duration);
+      expect(other.visits).toEqual(high.visits);
+      expect(other.moves).toEqual(high.moves);
+    }
   });
 });
 
@@ -131,32 +150,39 @@ describe('camera tour', () => {
   // Scenario: Camera pulls back during a move
   it('shows more of the collage mid-flight than during either hold', () => {
     const p = plan(20);
-    for (const m of p.moves) {
-      const keys = p.cameraKeys.filter((k) => k.t >= m.start && k.t <= m.end);
-      const before = keys[0]!;
-      const after = keys[keys.length - 1]!;
-      const mid = keys.find((k) => k.t > m.start && k.t < m.end)!;
-      expect(visibleHeightAt(mid.position[2])).toBeGreaterThan(visibleHeightAt(before.position[2]));
-      expect(visibleHeightAt(mid.position[2])).toBeGreaterThan(visibleHeightAt(after.position[2]));
+    const sim = new WorldSimulator(p);
+    const height = (t: number) => visibleHeightAt(sim.stateAt(t).camera.position[2]);
+    for (const m of p.moves) expect(height((m.start + m.end) / 2)).toBeGreaterThan(Math.max(height(m.start), height(m.end)));
+  });
+
+  // Scenario: No dip on arrival. The camera used to overshoot downwards, through the collage: frames went black.
+  it('never goes below the resting heights of the two photos it flies between', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const p = plan(24, seed);
+      const sim = new WorldSimulator(p);
+      for (const m of p.moves) {
+        const lowest = Math.min(p.visits[m.index]!.distance, p.visits[m.index + 1]!.distance);
+        for (let t = m.start; t <= m.end; t += 1 / 30) expect(sim.stateAt(t).camera.position[2]).toBeGreaterThan(lowest - 1e-6);
+      }
     }
   });
 
   // Scenario: Featured photo readable (task 6.4)
-  it('frames the featured photo fully, covering at least 70% of the frame width or height', () => {
+  it('frames the featured photo fully, reaching the frame edges in one direction', () => {
     for (const aspect of ['16:9', '9:16', '1:1'] as AspectRatio[]) {
       const p = plan(25, 7, aspect);
-      const tiles = new Map(p.photos.map((t) => [t.photoId, t]));
+      const sim = new WorldSimulator(p);
       const a = aspectValue(aspect);
       for (const v of p.visits) {
-        const key = p.cameraKeys.find((k) => k.t === v.holdStart && k.target[0] === tiles.get(v.photoId)!.center[0])!;
-        const tile = tiles.get(v.photoId)!;
+        const key = sim.stateAt((v.holdStart + v.holdEnd) / 2).camera;
+        const tile = p.photos[v.tile]!;
         expect(key.position[0]).toBeCloseTo(tile.center[0], 6);
         expect(key.position[1]).toBeCloseTo(tile.center[1], 6);
         const vh = visibleHeightAt(key.position[2]);
         const vw = vh * a;
         expect(tile.height).toBeLessThanOrEqual(vh + 1e-6);
         expect(tile.width).toBeLessThanOrEqual(vw + 1e-6);
-        expect(Math.max(tile.height / vh, tile.width / vw)).toBeGreaterThanOrEqual(0.7);
+        expect(Math.max(tile.height / vh, tile.width / vw)).toBeCloseTo(1, 5);
       }
     }
   });

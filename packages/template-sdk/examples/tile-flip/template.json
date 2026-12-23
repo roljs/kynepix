@@ -1,0 +1,47 @@
+{
+  "formatVersion": "1.5.0",
+  "id": "tile-flip",
+  "version": "1.0.0",
+  "name": "Tile Flip",
+  "description": "A wave of square tiles flips each photo over into the next, every tile on a spring, with a soft tick as each wave sets off.",
+  "photoCount": { "min": 5, "max": 200 },
+  "layout": {
+    "kind": "scene",
+    "scene": "kynepix.tile-flip/flip",
+    "params": { "tiles": 9, "bounce": 0.35, "wave": "diagonal" }
+  },
+  "choreography": {
+    "kind": "shuffled-tour",
+    "order": "shuffle",
+    "maxAdjacentFraction": 0.5,
+    "holdFill": 1,
+    "flight": { "pullBack": 1, "arcHeight": 0, "overshoot": 0, "roll": 0 }
+  },
+  "motion": {
+    "palette": [{ "kind": "none", "weight": 1, "strength": 0 }],
+    "energyResponse": { "min": 1, "max": 1 },
+    "stiffness": 1,
+    "damping": 1
+  },
+  "timing": { "minHold": 1.5, "hold": { "min": 2, "max": 3 }, "move": { "min": 1.8, "max": 2.6 }, "suggestedLength": 60 },
+  "quality": {
+    "high": { "surfaceResolution": 8, "shadows": false },
+    "medium": { "surfaceResolution": 8, "shadows": false },
+    "low": { "surfaceResolution": 8, "shadows": false }
+  },
+  "settings": [
+    { "kind": "slider", "id": "tiles", "label": "Tiles across the height", "ends": ["Few", "Many"], "min": 3, "max": 16, "step": 1, "default": 9, "path": "layout.params.tiles" },
+    { "kind": "slider", "id": "bounce", "label": "Bounce", "ends": ["Settled", "Springy"], "min": 0, "max": 0.8, "step": 0.05, "default": 0.35, "path": "layout.params.bounce" },
+    {
+      "kind": "choice",
+      "id": "wave",
+      "label": "Wave",
+      "default": "diagonal",
+      "options": [
+        { "value": "diagonal", "label": "From a corner", "set": { "layout.params.wave": "diagonal" } },
+        { "value": "centre", "label": "From the centre", "set": { "layout.params.wave": "centre" } }
+      ]
+    }
+  ],
+  "sounds": [{ "file": "assets/tick.wav", "on": "move-start", "offset": 0.05, "gain": 0.5 }]
+}

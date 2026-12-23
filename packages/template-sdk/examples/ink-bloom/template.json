@@ -1,0 +1,38 @@
+{
+  "formatVersion": "1.5.0",
+  "id": "ink-bloom",
+  "version": "1.0.0",
+  "name": "Ink Bloom",
+  "description": "Each photo dissolves into the next through blooming ink, with a glowing edge where they meet.",
+  "photoCount": { "min": 5, "max": 200 },
+  "layout": {
+    "kind": "scene",
+    "scene": "kynepix.ink-bloom/bloom",
+    "params": { "size": 1, "glow": true, "edge": "#ffd27a", "drift": 0.12 }
+  },
+  "choreography": {
+    "kind": "shuffled-tour",
+    "order": "shuffle",
+    "maxAdjacentFraction": 0.5,
+    "holdFill": 1,
+    "flight": { "pullBack": 1, "arcHeight": 0, "overshoot": 0, "roll": 0 }
+  },
+  "motion": {
+    "palette": [{ "kind": "none", "weight": 1, "strength": 0 }],
+    "energyResponse": { "min": 1, "max": 1 },
+    "stiffness": 1,
+    "damping": 1
+  },
+  "timing": { "minHold": 1.5, "hold": { "min": 2, "max": 3 }, "move": { "min": 1.6, "max": 2.6 }, "suggestedLength": 60 },
+  "quality": {
+    "high": { "surfaceResolution": 8, "shadows": false },
+    "medium": { "surfaceResolution": 8, "shadows": false },
+    "low": { "surfaceResolution": 8, "shadows": false }
+  },
+  "settings": [
+    { "kind": "slider", "id": "size", "label": "Size of the ink", "ends": ["Fine", "Broad"], "min": 0.4, "max": 2.5, "step": 0.1, "default": 1, "path": "layout.params.size", "group": "Ink" },
+    { "kind": "slider", "id": "drift", "label": "Drift", "ends": ["Still", "Drifting"], "min": 0, "max": 0.3, "step": 0.01, "default": 0.12, "path": "layout.params.drift", "group": "Ink" },
+    { "kind": "switch", "id": "glow", "label": "Glowing edge", "default": true, "path": "layout.params.glow", "group": "Edge" },
+    { "kind": "color", "id": "edge", "label": "Edge colour", "default": "#ffd27a", "path": "layout.params.edge", "group": "Edge" }
+  ]
+}

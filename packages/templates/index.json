@@ -1,3 +1,13 @@
 {
-  "templates": ["collage-plane.json"]
+  "templates": [
+    "collage-plane.json",
+    "kinetic-mosaic.json",
+    "assembly-point.json",
+    "mobile.json",
+    "endless-stairs.json",
+    "infinite-zoom.json",
+    "flock.json",
+    "shapeshifter.json",
+    "point-cloud.json"
+  ]
 }

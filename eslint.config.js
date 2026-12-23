@@ -50,6 +50,11 @@ export default tseslint.config(
   },
   coreBoundaries,
   {
+    // Filled in by the build.
+    files: ['apps/web/src/sw.js'],
+    languageOptions: { globals: { ...globals.serviceworker, __VERSION__: 'readonly', __FILES__: 'readonly' } },
+  },
+  {
     files: ['**/*.test.ts', '**/test/**/*.ts'],
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },

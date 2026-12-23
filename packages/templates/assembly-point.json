@@ -1,0 +1,108 @@
+{
+  "$schema": "./schema.json",
+  "formatVersion": "1.1.0",
+  "id": "assembly-point",
+  "version": "1.0.0",
+  "name": "Assembly Point",
+  "description": "Every photo floats in pieces that make no sense until the camera reaches the one spot they were made for, where they snap into the whole picture. Inspired by Felice Varini's anamorphic paintings and Georges Rousse.",
+  "photoCount": { "min": 5, "max": 200 },
+  "layout": {
+    "kind": "packed-plane",
+    "margin": { "min": 0.05, "max": 0.09 },
+    "maxCrop": 0.25,
+    "rowHeightJitter": { "min": 0, "max": 0.35 },
+    "shape": "flat",
+    "depth": 0.2,
+    "fragments": { "pieces": 6, "scatter": 0.7 }
+  },
+  "choreography": {
+    "kind": "shuffled-tour",
+    "order": "shuffle",
+    "maxAdjacentFraction": 0.5,
+    "holdFill": 1,
+    "flight": {
+      "pullBack": { "min": 1.4, "max": 2.2 },
+      "arcHeight": { "min": 0.05, "max": 0.35 },
+      "overshoot": { "min": 0.03, "max": 0.12 },
+      "roll": { "min": -12, "max": 12 },
+      "height": 1,
+      "tilt": { "min": 14, "max": 28 },
+      "loops": 0
+    }
+  },
+  "motion": {
+    "palette": [
+      { "kind": "tilt", "weight": 1, "strength": { "min": 0.3, "max": 0.8 } },
+      { "kind": "bend", "weight": 1, "strength": { "min": 0.3, "max": 0.8 } }
+    ],
+    "energyResponse": { "min": 0.45, "max": 1.6 },
+    "stiffness": { "min": 0.8, "max": 1.3 },
+    "damping": { "min": 0.9, "max": 1.2 },
+    "intensity": 0.3
+  },
+  "timing": { "minHold": 1.5, "hold": { "min": 2.2, "max": 3.4 }, "move": { "min": 1.8, "max": 2.6 }, "suggestedLength": 60 },
+  "quality": {
+    "high": { "surfaceResolution": 192, "shadows": true },
+    "medium": { "surfaceResolution": 112, "shadows": true },
+    "low": { "surfaceResolution": 56, "shadows": false }
+  },
+  "settings": [
+    {
+      "kind": "slider",
+      "id": "pieces",
+      "label": "Pieces",
+      "ends": ["Few", "Many"],
+      "min": 2,
+      "max": 10,
+      "step": 1,
+      "default": 6,
+      "path": "layout.fragments.pieces"
+    },
+    {
+      "kind": "slider",
+      "id": "scatter",
+      "label": "Scatter",
+      "ends": ["Close together", "Far apart"],
+      "min": 0.1,
+      "max": 1,
+      "step": 0.1,
+      "default": 0.7,
+      "path": "layout.fragments.scatter"
+    },
+    {
+      "kind": "choice",
+      "id": "shape",
+      "label": "Wall shape",
+      "default": "flat",
+      "options": [
+        { "value": "flat", "label": "Flat", "set": { "layout.shape": "flat" } },
+        { "value": "arc", "label": "Semicircle", "set": { "layout.shape": "arc" } },
+        { "value": "cylinder", "label": "Around a cylinder", "set": { "layout.shape": "cylinder" } },
+        { "value": "sphere", "label": "Around a sphere", "set": { "layout.shape": "sphere" } },
+        { "value": "surprise", "label": "Surprise me", "set": { "layout.shape": { "choices": ["flat", "arc", "cylinder", "sphere"] } } }
+      ]
+    },
+    {
+      "kind": "choice",
+      "id": "camera-angle",
+      "label": "Camera angle",
+      "default": "slanted",
+      "options": [
+        { "value": "above", "label": "From above", "set": { "choreography.flight.tilt": 0 } },
+        { "value": "slanted", "label": "Slanted", "set": {} },
+        { "value": "low", "label": "Low and steep", "set": { "choreography.flight.tilt": { "min": 34, "max": 44 } } }
+      ]
+    },
+    {
+      "kind": "slider",
+      "id": "flight-height",
+      "label": "Camera height",
+      "ends": ["Low", "High"],
+      "min": 0.2,
+      "max": 2.5,
+      "step": 0.1,
+      "default": 1,
+      "path": "choreography.flight.height"
+    }
+  ]
+}

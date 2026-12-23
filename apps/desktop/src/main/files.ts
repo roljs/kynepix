@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Fingerprint } from '@kynepix/core';
-import { isPhotoPath } from '../shared/importRules';
+import { isPhotoPath } from '@kynepix/studio/importRules';
 
 export const HEAD_BYTES = 64 * 1024;
 
