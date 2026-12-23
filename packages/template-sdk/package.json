@@ -1,0 +1,30 @@
+{
+  "name": "@kynepix/template-sdk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "For authors of Kynepix templates: the types of the template API, the kxt command (pack, check, text), examples, and the AI kit.",
+  "type": "module",
+  "types": "./index.d.ts",
+  "bin": {
+    "kxt": "./bin/kxt.mjs"
+  },
+  "files": [
+    "index.d.ts",
+    "bin",
+    "examples",
+    "kit"
+  ],
+  "scripts": {
+    "build": "node scripts/kit.mjs dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kynepix/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "format": "kxt/1",
+  "id": "tile-flip",
+  "name": "Tile Flip",
+  "version": "1.0.0",
+  "description": "A wave of square tiles flips each photo over into the next, every tile on a spring, with a soft tick as each wave sets off.",
+  "author": { "name": "Kynepix" },
+  "license": "MIT",
+  "api": "1.0",
+  "code": true
+}

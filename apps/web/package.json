@@ -6,13 +6,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node ../../packages/template-sdk/scripts/kit.mjs dist",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@kynepix/core": "workspace:*",
     "@kynepix/studio": "workspace:*",
+    "@kynepix/template-sdk": "workspace:*",
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.4"
   }

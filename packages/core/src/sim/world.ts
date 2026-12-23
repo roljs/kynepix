@@ -1,9 +1,11 @@
 // The world state at any time: what the renderer draws (design Decision 2).
 import { aspectValue } from '../plan/camera';
-import type { Box, ScenePlan } from '../plan/types';
+import type { Box, Move, ScenePlan } from '../plan/types';
 import { mix, type Frame } from '../plan/shape';
 import { CameraTrack, phaseOf, smoothstep, type CameraPose } from './camera';
-import { heldReaction, reactCamera, reactionStyles, type HeldReaction, type HeldStyle } from './reaction';
+import { cloudAt, type CloudState } from './cloud';
+import { heldReaction, levelAt, pulseAt, reactCamera, reactionStyles, type HeldReaction, type HeldStyle } from './reaction';
+import { sceneMove, sceneShare, type SceneMove } from './scene';
 import { heightAt, movesSurface, SurfaceSimulator, type SurfaceState } from './surface';
 import { TileSimulator, type TileState } from './tiles';
 
@@ -31,8 +33,23 @@ export interface WorldState {
   flat: Array<{ tile: number; amount: number }>;
   /** Solid parts of the scene. */
   boxes: Box[];
+  /** Set while a photo turns into the next as a cloud of particles. */
+  cloud?: CloudState;
   /** With music: what the sound does to the photo in focus. */
   reaction?: HeldReaction;
+  /** Set while the template's own code draws a move (specs/template-runtime). */
+  scene?: SceneState;
+}
+
+export interface SceneState {
+  move: SceneMove;
+  /** Seconds into the move. */
+  t: number;
+  /** How much of the frame is the template's picture; the rest is the photo at rest. */
+  share: number;
+  /** How loud the music is, 0 to 1, and how far through the beat (0 on a beat). */
+  level: number;
+  pulse: number;
 }
 
 /** Longest time, in seconds, in which everything around a photo fades out after arriving, and in again before leaving. */
@@ -104,7 +121,9 @@ export class WorldSimulator {
     const open = new Map<number, number>();
     for (const f of flat) open.set(f.tile, Math.max(open.get(f.tile) ?? 0, f.amount));
     const { tiles, boxes } = this.tiles.stateAt(t, open);
-    return { t, camera, light, surface, surfaceMoving, focus, tiles, flat, boxes, ...(reaction ? { reaction } : {}) };
+    const cloud = cloudAt(plan, move, t);
+    const scene = move && sceneAt(plan, move, t, u);
+    return { t, camera, light, surface, surfaceMoving, focus, tiles, flat, boxes, ...(cloud ? { cloud } : {}), ...(reaction ? { reaction } : {}), ...(scene ? { scene } : {}) };
   }
 
   /** The latest visit that has begun. */
@@ -114,4 +133,10 @@ export class WorldSimulator {
     while (i < visits.length - 1 && visits[i + 1]!.holdStart <= t + 1e-9) i++;
     return i;
   }
+}
+
+function sceneAt(plan: ScenePlan, move: Move, t: number, u: number): SceneState | undefined {
+  const info = sceneMove(plan, move);
+  if (!info) return undefined;
+  return { move: info, t: t - move.start, share: sceneShare(u), level: levelAt(plan, t, 0), pulse: pulseAt(plan, t).push };
 }

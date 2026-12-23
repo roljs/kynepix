@@ -13,6 +13,8 @@ interface Stores {
   projects: Project;
   thumbnails: Uint8Array;
   files: StoredFile;
+  /** Imported templates, by id: each as its .kxt file. */
+  templates: Uint8Array;
 }
 type StoreName = keyof Stores;
 
@@ -28,11 +30,14 @@ export class Db {
   private constructor(private readonly db: IDBDatabase) {}
 
   static async open(): Promise<Db> {
-    const req = indexedDB.open('kynepix', 1);
+    const req = indexedDB.open('kynepix', 2);
     req.onupgradeneeded = () => {
-      req.result.createObjectStore('projects', { keyPath: 'id' });
-      req.result.createObjectStore('thumbnails');
-      req.result.createObjectStore('files', { keyPath: 'key' });
+      const has = (name: string) => req.result.objectStoreNames.contains(name);
+      if (!has('projects')) req.result.createObjectStore('projects', { keyPath: 'id' });
+      if (!has('thumbnails')) req.result.createObjectStore('thumbnails');
+      if (!has('files')) req.result.createObjectStore('files', { keyPath: 'key' });
+      // Version 2: imported templates.
+      if (!has('templates')) req.result.createObjectStore('templates');
     };
     const db = await done(req);
     // A newer version of the app in another tab may need to change the storage.

@@ -23,9 +23,9 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -47,7 +47,7 @@ jobs:
           echo "KYNEPIX_APP_EXE=$HOME/Kynepix.app/Contents/MacOS/Kynepix" >> "$GITHUB_ENV"
       - name: Launch the installed app
         run: pnpm exec playwright test --trace off --project=desktop installed
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kynepix-mac
           path: apps/desktop/release/*.dmg

@@ -28,6 +28,7 @@ import {
   ExportCancelledError,
   FeaturedPhotos,
   GraphicsUnavailableError,
+  SoundPlayer,
   heldPhotoSide,
   KynepixRenderer,
   measureExportSpeed,
@@ -46,6 +47,8 @@ import { useFullScreen } from '../lib/fullScreen';
 import { formatTime } from '../lib/format';
 import type { LoadedMusic } from '../lib/music';
 import { templateDemo } from '../lib/placeholders';
+import { soundsOf } from '../lib/templates';
+import { templateSoundsOf } from './TemplatePanel';
 
 /** What the stage shows: the user's video, or the selected template with placeholder pictures. */
 export type Showing = 'video' | 'template';
@@ -75,6 +78,10 @@ interface Props {
 const PREVIEW_MAX_SHORT_SIDE = bridge.host.smallDevice ? 720 : 1440;
 const ASPECT_LABEL: Record<AspectRatio, string> = { '16:9': 'Landscape 16:9', '9:16': 'Portrait 9:16', '1:1': 'Square 1:1' };
 
+/** Plays template sounds in the preview: one for the whole session, as browsers allow only so many sound outputs. */
+let sounds: SoundPlayer | undefined;
+const soundPlayer = () => (sounds ??= new SoundPlayer(new AudioContext(), { events: [], sounds: new Map(), volume: 0 }));
+
 /** Measured once per session: how fast this device exports. */
 let speedPromise: Promise<ExportSpeed | undefined> | undefined;
 
@@ -92,6 +99,8 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
   const [playing, setPlaying] = useState(false);
   const [presets, setPresets] = useState<PresetStatus[] | null>(null);
   const [exporting, setExporting] = useState<{ progress?: ExportProgress; controller: AbortController } | null>(null);
+  /** The template's own code stopped: the video goes on with the photos, and the user is told. */
+  const [templateFailure, setTemplateFailure] = useState<string | null>(null);
   const [exportMessage, setExportMessage] = useState<{ kind: 'done' | 'error' | 'info'; text: string; path?: string; action?: string | null } | null>(null);
 
   const plan = planResult?.ok ? planResult.plan : undefined;
@@ -134,7 +143,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
     if (!canvas) return;
     let r: KynepixRenderer | undefined;
     let disposed = false;
-    KynepixRenderer.create({ canvas, width: sizeRef.current.width, height: sizeRef.current.height })
+    KynepixRenderer.create({ canvas, width: sizeRef.current.width, height: sizeRef.current.height, onTemplateFailure: (e) => setTemplateFailure(e.message) })
       .then((created) => {
         if (disposed) created.dispose();
         else {
@@ -159,6 +168,19 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
   photosRef.current = project.photos;
   const fadeRef = useRef(fade);
   fadeRef.current = fade;
+
+  // The template's own sounds, as the user set them.
+  const soundsSetting = templateSoundsOf(project);
+  useEffect(() => {
+    const events = shownPlan?.sounds ?? [];
+    const base = { events, volume: soundsSetting.on ? soundsSetting.volume : 0, fade: (t: number) => musicGain(fadeRef.current, shownPlan?.duration ?? 0, t) };
+    if (!events.length) return soundPlayer().set({ ...base, sounds: new Map() });
+    let left = false;
+    void soundsOf(project.templateId).then((sounds) => !left && soundPlayer().set({ ...base, sounds }));
+    return () => {
+      left = true;
+    };
+  }, [shownPlan, project.templateId, soundsSetting.on, soundsSetting.volume]);
 
   // A new plan (or new photos) gives a new preview, at the same time if possible.
   const shownBefore = useRef(showing);
@@ -197,7 +219,9 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
       },
     );
     featuredRef.current = featured;
+    setTemplateFailure(null);
     const p: PreviewPlayer = new PreviewPlayer(renderer, new WorldSimulator(shownPlan), {
+      sounds: soundPlayer(),
       audio: audioRef.current && shownMusic ? audioRef.current : undefined,
       songLength: shownMusic?.buffer.duration,
       volume: (t) => musicGain(fadeRef.current, shownPlan.duration, t),
@@ -337,6 +361,7 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
         plan,
         images,
         music: music?.buffer,
+        sounds: { events: plan.sounds ?? [], sounds: await soundsOf(project.templateId), volume: soundsSetting.on ? soundsSetting.volume : 0 },
         destination,
         signal: controller.signal,
         onProgress: (progress) => setExporting({ controller, progress }),
@@ -563,6 +588,11 @@ export function PreviewExportScreen({ project, template, adding, showing: wanted
         {!blocker && exportBlocker && (
           <p className="message warn" data-testid="export-blocker">
             {exportBlocker}
+          </p>
+        )}
+        {templateFailure && (
+          <p className="message warn" role="alert" data-testid="template-failure">
+            The template’s own code stopped, so its moves are not shown: {templateFailure}
           </p>
         )}
         {exportMessage && (

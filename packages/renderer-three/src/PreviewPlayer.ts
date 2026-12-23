@@ -6,6 +6,7 @@
 // picture never slows down or drifts from the music.
 import type { WorldSimulator } from '@kynepix/core';
 import type { KynepixRenderer } from './KynepixRenderer';
+import type { SoundPlayer } from './TemplateSounds';
 
 export interface PreviewOptions {
   /** The music, if any. Its playback position drives the preview. */
@@ -20,6 +21,8 @@ export interface PreviewOptions {
   onFrame?: (t: number) => void;
   /** Called when playback reaches the end. */
   onEnded?: () => void;
+  /** Plays the template's own sounds along with the video. */
+  sounds?: SoundPlayer;
   /** Clock source, for tests. Milliseconds. */
   now?: () => number;
 }
@@ -98,6 +101,7 @@ export class PreviewPlayer {
   }
 
   pause() {
+    this.options.sounds?.stop();
     if (!this.playing) return;
     this.pausedAt = this.time;
     this.playing = false;
@@ -108,6 +112,7 @@ export class PreviewPlayer {
 
   /** Jumps to time t and shows that frame; keeps playing if it was playing. */
   async seek(t: number): Promise<void> {
+    this.options.sounds?.stop();
     const target = Math.min(this.duration, Math.max(0, t));
     this.pausedAt = target;
     if (this.playing) void this.startClock(target).catch(() => undefined);
@@ -190,6 +195,7 @@ export class PreviewPlayer {
     const t = this.time;
     this.setVolume(t);
     if (t >= this.duration) return this.finish();
+    this.options.sounds?.update(t);
     this.follow(t);
     if (this.drawing) {
       // Still drawing the previous frame: skip this one rather than fall behind.

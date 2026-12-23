@@ -1,0 +1,11 @@
+{
+  "format": "kxt/1",
+  "id": "ink-bloom",
+  "name": "Ink Bloom",
+  "version": "1.0.0",
+  "description": "Each photo dissolves into the next through blooming ink, with a glowing edge where they meet.",
+  "author": { "name": "Kynepix" },
+  "license": "MIT",
+  "api": "1.0",
+  "code": true
+}

@@ -81,7 +81,6 @@ export function buildTimeline(
 
   // Keep at least minHold for every hold, shortening moves if the sampled ones are too long.
   const shortest = (hold: number) => (options.allowShortHolds ? Math.min(hold, (duration * 0.5) / visits) : hold);
-  const holdFloor = shortest(minHold);
   const floors = weights.map((_, i) => shortest(Math.max(minHold, (i === 0 ? options.firstHold : i === visits - 1 ? options.lastHold : 0) ?? 0)));
   const floorSum = floors.reduce((s, f) => s + f, 0);
   if (options.pace) moves = moves.map((m, i) => m * (options.pace![i] ?? 1));
@@ -109,7 +108,7 @@ export function buildTimeline(
 
   const onBeat = starts.map(() => false);
   const beats = options.music?.beatReliable ? options.music.beats : [];
-  if (beats.length > 0) snapToBeats(starts, moves, beats, duration, holdFloor, onBeat);
+  if (beats.length > 0) snapToBeats(starts, moves, beats, duration, floors, onBeat);
 
   const slots: Slot[] = [];
   for (let i = 0; i < visits; i++) {
@@ -134,18 +133,18 @@ function firstBeatAtOrAfter(beats: number[], t: number): number {
 
 /**
  * Moves each camera move's start onto a beat: the beat nearest its nominal
- * time that leaves every hold, before and after it, at least `minHold` long.
+ * time that leaves every hold, before and after it, at least as long as its entry in `shortest`.
  * Where no beat does, the move starts as near its nominal time as it can.
  */
-function snapToBeats(starts: number[], moves: number[], beats: number[], duration: number, minHold: number, onBeat: boolean[]) {
+function snapToBeats(starts: number[], moves: number[], beats: number[], duration: number, shortest: number[], onBeat: boolean[]) {
   const n = starts.length;
   // Latest start of each move that still leaves room for everything after it.
   const latest: number[] = new Array<number>(n);
   let limit = duration;
-  for (let i = n - 1; i >= 0; i--) limit = latest[i] = limit - minHold - moves[i]!;
+  for (let i = n - 1; i >= 0; i--) limit = latest[i] = limit - shortest[i + 1]! - moves[i]!;
   let prevEnd = 0;
   for (let i = 0; i < n; i++) {
-    const earliest = prevEnd + minHold;
+    const earliest = prevEnd + shortest[i]!;
     let best: number | undefined;
     for (let j = firstBeatAtOrAfter(beats, earliest); j < beats.length && beats[j]! <= latest[i]! + 1e-9; j++) {
       const b = beats[j]!;

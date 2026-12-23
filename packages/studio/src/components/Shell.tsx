@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { CORE_VERSION } from '@kynepix/core';
 import { Icon } from './icons';
+import { Logo } from './Logo';
 
 interface Props {
   current: 'studio' | 'projects';
@@ -22,7 +23,7 @@ export function Shell({ current, title, locked, onProjects, onNew, children }: P
       <header className="titlebar">
         <h1 className="brand">
           <span className="brand-mark">
-            <Icon name="logo" size={20} />
+            <Logo size={24} />
           </span>
           Kynepix
         </h1>

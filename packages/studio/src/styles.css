@@ -127,7 +127,6 @@ input[type='range']:disabled { cursor: default; opacity: 0.5; }
   border-radius: 9px;
   background: var(--accent-soft);
   border: 1px solid var(--accent-line);
-  color: var(--accent);
 }
 .title {
   width: 100%;
@@ -346,6 +345,19 @@ button.step-toggle:hover { background: var(--panel-2); color: var(--text); }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .field select { flex: 0 1 56%; }
 .settings { display: flex; flex-direction: column; gap: 14px; padding: 14px 12px 6px; }
+.setting-group { display: flex; flex-direction: column; gap: 14px; }
+.setting-group > summary { cursor: pointer; color: var(--muted); font: 500 11px/1.4 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.setting-group[open] > summary { margin-bottom: 2px; }
+.field.colour input { width: 44px; height: 28px; padding: 0 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
+.template-text .from { color: var(--muted); font-style: normal; font-size: 12px; }
+.template-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 12px 2px; }
+.template-actions .confirm { margin-top: 4px; }
+.add-template { margin-top: 10px; width: 100%; gap: 8px; }
+.add-panel { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.add-panel .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.add-panel .field { flex-direction: column; align-items: stretch; gap: 6px; }
+.add-panel textarea { min-height: 84px; resize: vertical; font: 12px/1.45 var(--mono); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.add-panel .message ul { margin: 6px 0 0 18px; }
 .template-card:not(.selected) .template-text > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .music { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
 .music-row { display: flex; align-items: center; gap: 12px; }

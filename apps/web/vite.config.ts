@@ -3,13 +3,15 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import pkg from './package.json' with { type: 'json' };
+import { FRAME_HASH, kynepixSandbox } from '../../packages/renderer-three/sandbox-plugin.mjs';
 
 const here = (p: string) => new URL(p, import.meta.url);
 
 /** Only the app's own address may be contacted, so photos cannot leave the device (specs/web-app). */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval'",
+  // The one script of a template's sandbox, by its hash (specs/template-runtime).
+  `script-src 'self' 'wasm-unsafe-eval' ${FRAME_HASH}`,
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
@@ -49,7 +51,7 @@ function webApp(): Plugin {
 export default defineConfig({
   // Relative addresses: the files work at any address, also below a folder.
   base: './',
-  plugins: [react(), webApp()],
+  plugins: [react(), webApp(), kynepixSandbox()],
   resolve: { conditions: ['@kynepix/source'] },
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Every asset is a file of its own: the security policy refuses fonts written into the CSS.
